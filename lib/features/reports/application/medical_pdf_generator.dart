@@ -70,15 +70,18 @@ class MedicalPdfGenerator {
     return '${hours}h${mins.toString().padLeft(2, '0')}';
   }
 
-  static String _formatDecimal(double value) {
-    return value.toStringAsFixed(1).replaceAll('.', ',');
+  static String _formatDecimal(double value, {bool isEnglish = false}) {
+    final String fixed = value.toStringAsFixed(1);
+    return isEnglish ? fixed : fixed.replaceAll('.', ',');
   }
 
-  static String _formatUnits(double value) {
+  static String _formatUnits(double value, {bool isEnglish = false}) {
     if (value == value.roundToDouble()) {
       return value.toInt().toString();
     }
-    return value.toString().replaceAll('.', ',');
+    return isEnglish
+        ? value.toString()
+        : value.toString().replaceAll('.', ',');
   }
 
   static String _truncate(String? text, {int maxChars = 42}) {
@@ -93,7 +96,10 @@ class MedicalPdfGenerator {
   }
 
   /// Construit les octets PDF A4 (strictement 1 page, accents Unicode natifs).
-  Future<Uint8List> generate(MedicalReportData data) async {
+  Future<Uint8List> generate(
+    MedicalReportData data, {
+    bool isEnglish = false,
+  }) async {
     final pw.Font? regularFont = await _loadTtf(_regularFontAsset);
     final pw.Font? boldFont = await _loadTtf(_boldFontAsset);
 
@@ -105,7 +111,9 @@ class MedicalPdfGenerator {
         : null;
 
     final pw.Document doc = pw.Document(
-      title: 'Dusk — Synthèse de consultation médicale',
+      title: isEnglish
+          ? 'Dusk — Medical Consultation Summary'
+          : 'Dusk — Synthèse de consultation médicale',
       author: 'Dusk',
       theme: pdfTheme,
     );
@@ -150,12 +158,16 @@ class MedicalPdfGenerator {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: <pw.Widget>[
                       pw.Text(
-                        'Dusk — Synthèse de consultation',
+                        isEnglish
+                            ? 'Dusk — Consultation Summary'
+                            : 'Dusk — Synthèse de consultation',
                         style: titleStyle,
                       ),
                       pw.SizedBox(height: 2),
                       pw.Text(
-                        'Suivi des migraines, douleurs chroniques et traitements',
+                        isEnglish
+                            ? 'Migraine, chronic pain & medication log'
+                            : 'Suivi des migraines, douleurs chroniques et traitements',
                         style: mutedStyle,
                       ),
                     ],
@@ -164,11 +176,13 @@ class MedicalPdfGenerator {
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: <pw.Widget>[
                       pw.Text(
-                        'Période : ${_formatDate(data.periodStart)} – ${_formatDate(data.periodEnd)}',
+                        '${isEnglish ? 'Period' : 'Période'} : ${_formatDate(data.periodStart)} – ${_formatDate(data.periodEnd)}',
                         style: sectionStyle,
                       ),
                       pw.Text(
-                        '${data.periodDays} jours analysés',
+                        isEnglish
+                            ? '${data.periodDays} days analyzed'
+                            : '${data.periodDays} jours analysés',
                         style: mutedStyle,
                       ),
                     ],
@@ -181,32 +195,37 @@ class MedicalPdfGenerator {
               pw.Row(
                 children: <pw.Widget>[
                   _kpiBox(
-                    label: 'Jours de crise',
-                    value: '${data.totalCrisisDays} j',
-                    sublabel: '${data.totalCrisesCount} épisode(s)',
+                    label: isEnglish ? 'Crisis days' : 'Jours de crise',
+                    value: isEnglish
+                        ? '${data.totalCrisisDays} d'
+                        : '${data.totalCrisisDays} j',
+                    sublabel: isEnglish
+                        ? '${data.totalCrisesCount} episode(s)'
+                        : '${data.totalCrisesCount} épisode(s)',
                   ),
                   pw.SizedBox(width: 8),
                   _kpiBox(
-                    label: 'Intensité moyenne',
+                    label: isEnglish ? 'Avg. intensity' : 'Intensité moyenne',
                     value: data.averageSeverity == null
                         ? '—'
-                        : '${_formatDecimal(data.averageSeverity!)} / 10',
-                    sublabel: 'hors brouillons',
+                        : '${_formatDecimal(data.averageSeverity!, isEnglish: isEnglish)} / 10',
+                    sublabel: isEnglish ? 'excluding drafts' : 'hors brouillons',
                   ),
                   pw.SizedBox(width: 8),
                   _kpiBox(
-                    label: 'Durée moyenne',
+                    label: isEnglish ? 'Avg. duration' : 'Durée moyenne',
                     value: _formatDuration(data.averageDuration),
-                    sublabel: 'crises terminées',
+                    sublabel: isEnglish ? 'ended crises' : 'crises terminées',
                   ),
                   pw.SizedBox(width: 8),
                   _kpiBox(
-                    label: 'Observance fond',
+                    label: isEnglish ? 'Preventive adh.' : 'Observance fond',
                     value: data.overallPreventiveAdherencePercent == null
                         ? '—'
                         : '${data.overallPreventiveAdherencePercent!.round()} %',
-                    sublabel:
-                        '${data.preventiveAdherenceSummaries.length} traitement(s)',
+                    sublabel: isEnglish
+                        ? '${data.preventiveAdherenceSummaries.length} medication(s)'
+                        : '${data.preventiveAdherenceSummaries.length} traitement(s)',
                   ),
                 ],
               ),
@@ -214,13 +233,17 @@ class MedicalPdfGenerator {
 
               // 3. Tableau des traitements de crise (PRN / abus médicamenteux)
               pw.Text(
-                'Traitements de crise pris (repérage abus médicamenteux)',
+                isEnglish
+                    ? 'Acute medications taken (MOH overuse screening)'
+                    : 'Traitements de crise pris (repérage abus médicamenteux)',
                 style: sectionStyle,
               ),
               pw.SizedBox(height: 4),
               if (data.acuteUsageSummaries.isEmpty)
                 pw.Text(
-                  'Aucun traitement de crise enregistré sur la période.',
+                  isEnglish
+                      ? 'No acute medication recorded during this period.'
+                      : 'Aucun traitement de crise enregistré sur la période.',
                   style: mutedStyle,
                 )
               else
@@ -242,21 +265,32 @@ class MedicalPdfGenerator {
                     horizontal: 6,
                     vertical: 3,
                   ),
-                  headers: const <String>[
-                    'Molécule',
-                    'Jours de prise',
-                    'Nb prises',
-                    'Quantité totale',
-                  ],
+                  headers: isEnglish
+                      ? const <String>[
+                          'Medication',
+                          'Treatment days',
+                          'Intakes',
+                          'Total quantity',
+                        ]
+                      : const <String>[
+                          'Molécule',
+                          'Jours de prise',
+                          'Nb prises',
+                          'Quantité totale',
+                        ],
                   data: data.acuteUsageSummaries
                       .map(
                         (AcuteMedicationUsageSummary s) => <String>[
                           s.displayName,
                           s.isOveruseRisk
-                              ? '${s.distinctTreatmentDays} j (seuil ${s.periodOveruseThreshold} j)'
-                              : '${s.distinctTreatmentDays} j',
+                              ? (isEnglish
+                                  ? '${s.distinctTreatmentDays} d (threshold ${s.periodOveruseThreshold} d)'
+                                  : '${s.distinctTreatmentDays} j (seuil ${s.periodOveruseThreshold} j)')
+                              : (isEnglish
+                                  ? '${s.distinctTreatmentDays} d'
+                                  : '${s.distinctTreatmentDays} j'),
                           '${s.totalIntakes}',
-                          '${_formatUnits(s.totalUnitsTaken)} ${s.unitLabel}(s)',
+                          '${_formatUnits(s.totalUnitsTaken, isEnglish: isEnglish)} ${s.unitLabel}(s)',
                         ],
                       )
                       .toList(growable: false),
@@ -278,9 +312,13 @@ class MedicalPdfGenerator {
                     ),
                   ),
                   child: pw.Text(
-                    'Repère de surconsommation (ICHD-3) : '
-                    '${data.overuseAlerts.map((AcuteMedicationUsageSummary s) => '${s.displayName} (${s.distinctTreatmentDays} j / seuil indicatif ${s.periodOveruseThreshold} j)').join(' ; ')}. '
-                    'À discuter en consultation.',
+                    isEnglish
+                        ? 'Overuse indicator (ICHD-3): '
+                            '${data.overuseAlerts.map((AcuteMedicationUsageSummary s) => '${s.displayName} (${s.distinctTreatmentDays} d / indicative threshold ${s.periodOveruseThreshold} d)').join('; ')}. '
+                            'Discuss during consultation.'
+                        : 'Repère de surconsommation (ICHD-3) : '
+                            '${data.overuseAlerts.map((AcuteMedicationUsageSummary s) => '${s.displayName} (${s.distinctTreatmentDays} j / seuil indicatif ${s.periodOveruseThreshold} j)').join(' ; ')}. '
+                            'À discuter en consultation.',
                     style: pw.TextStyle(
                       fontSize: 7.5,
                       fontWeight: pw.FontWeight.bold,
@@ -293,11 +331,18 @@ class MedicalPdfGenerator {
               pw.SizedBox(height: 10),
 
               // 4. Observance détaillée des traitements de fond
-              pw.Text('Observance des traitements de fond', style: sectionStyle),
+              pw.Text(
+                isEnglish
+                    ? 'Preventive medication adherence'
+                    : 'Observance des traitements de fond',
+                style: sectionStyle,
+              ),
               pw.SizedBox(height: 4),
               if (data.preventiveAdherenceSummaries.isEmpty)
                 pw.Text(
-                  'Aucun traitement de fond actif sur la période.',
+                  isEnglish
+                      ? 'No active preventive medication during this period.'
+                      : 'Aucun traitement de fond actif sur la période.',
                   style: mutedStyle,
                 )
               else
@@ -307,8 +352,9 @@ class MedicalPdfGenerator {
                   children: data.preventiveAdherenceSummaries
                       .map(
                         (PreventiveAdherenceSummary p) => pw.Text(
-                          '${p.displayName} : ${p.adherencePercent.round()} % '
-                          '(${p.takenDoses}/${p.expectedDoses} prises)',
+                          isEnglish
+                              ? '${p.displayName}: ${p.adherencePercent.round()}% (${p.takenDoses}/${p.expectedDoses} doses)'
+                              : '${p.displayName} : ${p.adherencePercent.round()} % (${p.takenDoses}/${p.expectedDoses} prises)',
                           style: bodyStyle,
                         ),
                       )
@@ -319,7 +365,7 @@ class MedicalPdfGenerator {
 
               if (data.topTags.isNotEmpty) ...<pw.Widget>[
                 pw.Text(
-                  'Déclencheurs / symptômes fréquents : '
+                  '${isEnglish ? 'Frequent triggers / symptoms' : 'Déclencheurs / symptômes fréquents'} : '
                   '${data.topTags.map((({String tag, int count}) t) => '${t.tag} (${t.count})').join(', ')}',
                   style: bodyStyle,
                 ),
@@ -328,13 +374,17 @@ class MedicalPdfGenerator {
 
               // 5. Tableau chronologique condensé des crises
               pw.Text(
-                'Journal chronologique des crises (plus récentes en haut)',
+                isEnglish
+                    ? 'Chronological crisis log (newest first)'
+                    : 'Journal chronologique des crises (plus récentes en haut)',
                 style: sectionStyle,
               ),
               pw.SizedBox(height: 4),
               if (displayedRows.isEmpty)
                 pw.Text(
-                  'Aucune crise enregistrée sur la période.',
+                  isEnglish
+                      ? 'No crises recorded during this period.'
+                      : 'Aucune crise enregistrée sur la période.',
                   style: mutedStyle,
                 )
               else
@@ -366,13 +416,21 @@ class MedicalPdfGenerator {
                     3: pw.FlexColumnWidth(2.1),
                     4: pw.FlexColumnWidth(2.4),
                   },
-                  headers: const <String>[
-                    'Date',
-                    'Durée',
-                    'Intensité',
-                    'Traitement pris',
-                    'Note',
-                  ],
+                  headers: isEnglish
+                      ? const <String>[
+                          'Date',
+                          'Duration',
+                          'Intensity',
+                          'Treatment taken',
+                          'Note',
+                        ]
+                      : const <String>[
+                          'Date',
+                          'Durée',
+                          'Intensité',
+                          'Traitement pris',
+                          'Note',
+                        ],
                   data: displayedRows
                       .map(
                         (CrisisReportRow row) => <String>[
@@ -389,7 +447,9 @@ class MedicalPdfGenerator {
               if (hiddenRowsCount > 0) ...<pw.Widget>[
                 pw.SizedBox(height: 4),
                 pw.Text(
-                  '+ $hiddenRowsCount autre(s) crise(s) sur la période (rapport condensé sur 1 page A4).',
+                  isEnglish
+                      ? '+ $hiddenRowsCount more crisis(es) during this period (condensed to 1 A4 page).'
+                      : '+ $hiddenRowsCount autre(s) crise(s) sur la période (rapport condensé sur 1 page A4).',
                   style: mutedStyle,
                 ),
               ],
@@ -400,7 +460,9 @@ class MedicalPdfGenerator {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: <pw.Widget>[
                   pw.Text(
-                    'Généré hors-ligne par Dusk (données 100 % locales)',
+                    isEnglish
+                        ? 'Generated offline by Dusk (100% local data)'
+                        : 'Généré hors-ligne par Dusk (données 100 % locales)',
                     style: mutedStyle,
                   ),
                   pw.Text('Page 1 / 1', style: mutedStyle),
@@ -419,8 +481,9 @@ class MedicalPdfGenerator {
   Future<void> sharePdf(
     MedicalReportData data, {
     String filename = 'dusk_rapport_medical.pdf',
+    bool isEnglish = false,
   }) async {
-    final Uint8List bytes = await generate(data);
+    final Uint8List bytes = await generate(data, isEnglish: isEnglish);
     await Printing.sharePdf(bytes: bytes, filename: filename);
   }
 

@@ -39,6 +39,11 @@ void main() {
   testWidgets(
       'DuskApp — navigation 4 onglets, 1-Tap crise, prise fond et rapport 30j/90j',
       (WidgetTester tester) async {
+    // Locale française explicite pour ce parcours smoke test.
+    tester.platformDispatcher.localesTestValue = const <Locale>[
+      Locale('fr', 'FR'),
+    ];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     // Viewport mobile réaliste (évite le clipping du ListView sur 800x600).
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
@@ -46,6 +51,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final AppDatabase db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
 
     final Medication preventive = await db.medicationsDao.createMedication(
       name: 'Propranolol',
@@ -124,6 +130,47 @@ void main() {
     expect(find.text('Générer & Partager le PDF'), findsOneWidget);
 
     // Démontage explicite et purge des timers de fermeture Drift (Duration.zero).
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
+  });
+
+  testWidgets('DuskApp — English locale renders English UI & tabs',
+      (WidgetTester tester) async {
+    tester.platformDispatcher.localesTestValue = const <Locale>[
+      Locale('en', 'US'),
+    ];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final AppDatabase db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          notificationDiagnosticProvider
+              .overrideWith(_HealthyNotificationDiagnostic.new),
+        ],
+        child: const DuskApp(),
+      ),
+    );
+    await _pumpUntilFound(tester, find.text('Log a crisis (1-Tap)'));
+
+    expect(find.text('Log a crisis (1-Tap)'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Medications'), findsOneWidget);
+    expect(find.text('Report'), findsOneWidget);
+
+    await tester.tap(find.text('Report'));
+    await _pumpUntilFound(tester, find.text('Generate & Share PDF'));
+    expect(find.text('Medical report'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
   });

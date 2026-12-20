@@ -7,6 +7,13 @@ import 'package:path_provider/path_provider.dart';
 
 import '../notifications/notification_providers.dart';
 
+/// Langue d'affichage de l'application (suit l'appareil par défaut).
+enum AppLanguage {
+  system,
+  fr,
+  en,
+}
+
 /// Persistance légère 100 % locale des préférences utilisateur (fichier JSON).
 class AppSettingsService {
   AppSettingsService({
@@ -16,6 +23,7 @@ class AppSettingsService {
 
   static const String _fileName = 'dusk_settings.json';
   static const String _quickCrisisKey = 'quickCrisisNotificationEnabled';
+  static const String _languageKey = 'appLanguage';
 
   final Future<Directory> Function() _directoryResolver;
 
@@ -64,6 +72,46 @@ class AppSettingsService {
     data[_quickCrisisKey] = enabled;
     await file.writeAsString(jsonEncode(data));
   }
+
+  Future<AppLanguage> getAppLanguage() async {
+    final File? file = await _settingsFile();
+    if (file == null || !await file.exists()) {
+      return AppLanguage.system;
+    }
+    try {
+      final Object? decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map<String, Object?> && decoded[_languageKey] is String) {
+        final String raw = decoded[_languageKey]! as String;
+        return AppLanguage.values.firstWhere(
+          (AppLanguage v) => v.name == raw,
+          orElse: () => AppLanguage.system,
+        );
+      }
+    } catch (_) {
+      // Préférence corrompue : retour à la langue système.
+    }
+    return AppLanguage.system;
+  }
+
+  Future<void> setAppLanguage(AppLanguage language) async {
+    final File? file = await _settingsFile();
+    if (file == null) {
+      return;
+    }
+    Map<String, Object?> data = <String, Object?>{};
+    if (await file.exists()) {
+      try {
+        final Object? decoded = jsonDecode(await file.readAsString());
+        if (decoded is Map<String, Object?>) {
+          data = Map<String, Object?>.from(decoded);
+        }
+      } catch (_) {
+        data = <String, Object?>{};
+      }
+    }
+    data[_languageKey] = language.name;
+    await file.writeAsString(jsonEncode(data));
+  }
 }
 
 final Provider<AppSettingsService> appSettingsServiceProvider =
@@ -94,4 +142,22 @@ final AsyncNotifierProvider<QuickCrisisNotificationSetting, bool>
     quickCrisisNotificationSettingProvider =
     AsyncNotifierProvider<QuickCrisisNotificationSetting, bool>(
   QuickCrisisNotificationSetting.new,
+);
+
+class AppLanguageSetting extends AsyncNotifier<AppLanguage> {
+  @override
+  Future<AppLanguage> build() {
+    return ref.watch(appSettingsServiceProvider).getAppLanguage();
+  }
+
+  Future<void> setLanguage(AppLanguage language) async {
+    await ref.read(appSettingsServiceProvider).setAppLanguage(language);
+    state = AsyncValue<AppLanguage>.data(language);
+  }
+}
+
+final AsyncNotifierProvider<AppLanguageSetting, AppLanguage>
+    appLanguageSettingProvider =
+    AsyncNotifierProvider<AppLanguageSetting, AppLanguage>(
+  AppLanguageSetting.new,
 );

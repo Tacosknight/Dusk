@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_crisis_tile_label">Crise Dusk</string>
+    <string name="quick_crisis_widget_name">Dusk · Crise 1-Tap</string>
+    <string name="quick_crisis_widget_description">Horodate une crise en un appui dans Dusk.</string>
+    <string name="quick_crisis_widget_title">Déclarer une crise</string>
+    <string name="quick_crisis_widget_subtitle">Dusk · 1-Tap</string>
+</resources>

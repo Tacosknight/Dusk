@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/l10n/dusk_strings.dart';
 import '../../../core/notifications/notification_providers.dart';
 import '../../../core/theme/dusk_theme.dart';
 import '../../../core/utils/dusk_feedback.dart';
@@ -22,6 +23,7 @@ class MedicationsScreen extends ConsumerWidget {
     WidgetRef ref, {
     Medication? existing,
   }) async {
+    final DuskStrings s = DuskStrings.of(context);
     final bool isEdit = existing != null;
     final TextEditingController nameCtrl =
         TextEditingController(text: existing?.name ?? '');
@@ -30,7 +32,10 @@ class MedicationsScreen extends ConsumerWidget {
     final TextEditingController stockCtrl = TextEditingController(
       text: existing == null
           ? '30'
-          : FrenchDateFormat.stockNumber(existing.currentStock),
+          : FrenchDateFormat.stockNumber(
+              existing.currentStock,
+              isEnglish: s.isEn,
+            ),
     );
     final TextEditingController thresholdCtrl = TextEditingController(
       text: '${existing?.refillThreshold ?? 5}',
@@ -70,8 +75,8 @@ class MedicationsScreen extends ConsumerWidget {
                     children: <Widget>[
                       Text(
                         isEdit
-                            ? 'Modifier le traitement'
-                            : 'Ajouter un traitement',
+                            ? s.editMedicationTitle
+                            : s.addMedicationTitle,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -83,7 +88,7 @@ class MedicationsScreen extends ConsumerWidget {
                         children: <Widget>[
                           Expanded(
                             child: _TypeToggleButton(
-                              label: 'Traitement de fond',
+                              label: s.preventiveType,
                               selected:
                                   selectedType == MedicationType.preventive,
                               activeColor: DuskColors.secondary,
@@ -101,7 +106,7 @@ class MedicationsScreen extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: _TypeToggleButton(
-                              label: 'Traitement de crise',
+                              label: s.acuteType,
                               selected: selectedType == MedicationType.acute,
                               activeColor: DuskColors.primary,
                               onTap: () {
@@ -118,7 +123,7 @@ class MedicationsScreen extends ConsumerWidget {
                       const SizedBox(height: 14),
                       _DuskInput(
                         controller: nameCtrl,
-                        label: 'Nom du médicament',
+                        label: s.medNameLabel,
                         hint: selectedType == MedicationType.preventive
                             ? 'Ex: Propranolol'
                             : 'Ex: Sumatriptan',
@@ -126,7 +131,7 @@ class MedicationsScreen extends ConsumerWidget {
                       const SizedBox(height: 10),
                       _DuskInput(
                         controller: dosageCtrl,
-                        label: 'Dosage (optionnel)',
+                        label: s.dosageOptionalLabel,
                         hint: 'Ex: 40 mg',
                       ),
                       const SizedBox(height: 10),
@@ -135,7 +140,9 @@ class MedicationsScreen extends ConsumerWidget {
                           Expanded(
                             child: _DuskInput(
                               controller: stockCtrl,
-                              label: isEdit ? 'Stock actuel' : 'Stock initial',
+                              label: isEdit
+                                  ? s.currentStockLabel
+                                  : s.initialStockLabel,
                               hint: '30',
                               keyboardType:
                                   const TextInputType.numberWithOptions(
@@ -147,7 +154,7 @@ class MedicationsScreen extends ConsumerWidget {
                           Expanded(
                             child: _DuskInput(
                               controller: thresholdCtrl,
-                              label: 'Seuil alerte',
+                              label: s.alertThresholdLabel,
                               hint: '5',
                               keyboardType: TextInputType.number,
                             ),
@@ -157,9 +164,9 @@ class MedicationsScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       Row(
                         children: <Widget>[
-                          const Text(
-                            'Dose par prise :',
-                            style: TextStyle(
+                          Text(
+                            s.dosePerIntake,
+                            style: const TextStyle(
                               fontSize: 13,
                               color: DuskColors.onSurfaceVariant,
                             ),
@@ -169,7 +176,12 @@ class MedicationsScreen extends ConsumerWidget {
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
-                                label: Text(FrenchDateFormat.stockNumber(d)),
+                                label: Text(
+                                  FrenchDateFormat.stockNumber(
+                                    d,
+                                    isEnglish: s.isEn,
+                                  ),
+                                ),
                                 selected: defaultDose == d,
                                 selectedColor: DuskColors.surfaceContainerHigh,
                                 backgroundColor: DuskColors.surfaceContainerLow,
@@ -188,9 +200,9 @@ class MedicationsScreen extends ConsumerWidget {
                       if (selectedType ==
                           MedicationType.preventive) ...<Widget>[
                         const SizedBox(height: 12),
-                        const Text(
-                          'Horaires de rappel quotidiens',
-                          style: TextStyle(
+                        Text(
+                          s.dailyReminderTimes,
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: DuskColors.onSurfaceVariant,
@@ -230,9 +242,9 @@ class MedicationsScreen extends ConsumerWidget {
                                 size: 18,
                                 color: DuskColors.secondary,
                               ),
-                              label: const Text(
-                                'Ajouter un horaire',
-                                style: TextStyle(
+                              label: Text(
+                                s.addReminderTime,
+                                style: const TextStyle(
                                   color: DuskColors.secondary,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -265,9 +277,9 @@ class MedicationsScreen extends ConsumerWidget {
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text(
-                            'Activer les rappels quotidiens anti-Doze',
-                            style: TextStyle(
+                          title: Text(
+                            s.enableAntiDozeReminders,
+                            style: const TextStyle(
                               fontSize: 14,
                               color: DuskColors.onSurface,
                             ),
@@ -357,13 +369,13 @@ class MedicationsScreen extends ConsumerWidget {
                               DuskFeedback.showSnackBar(
                                 context,
                                 isEdit
-                                    ? '${saved.name} mis à jour.'
-                                    : '${saved.name} ajouté.',
+                                    ? s.medUpdated(saved.name)
+                                    : s.medAdded(saved.name),
                               );
                             }
                           },
                           child: Text(
-                            isEdit ? 'Enregistrer les modifications' : 'Enregistrer',
+                            isEdit ? s.saveChanges : s.save,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -391,14 +403,14 @@ class MedicationsScreen extends ConsumerWidget {
                                 builder: (BuildContext dlg) => AlertDialog(
                                   backgroundColor: DuskColors.surfaceContainer,
                                   title: Text(
-                                    'Archiver ${existing.name} ?',
+                                    s.archiveMedQuestion(existing.name),
                                     style: const TextStyle(
                                       color: DuskColors.onSurface,
                                     ),
                                   ),
-                                  content: const Text(
-                                    'Ce traitement ne sera plus affiché dans votre liste et ses rappels seront désactivés. Votre historique et vos rapports restent intacts.',
-                                    style: TextStyle(
+                                  content: Text(
+                                    s.archiveMedBody,
+                                    style: const TextStyle(
                                       color: DuskColors.onSurfaceVariant,
                                     ),
                                   ),
@@ -406,9 +418,9 @@ class MedicationsScreen extends ConsumerWidget {
                                     TextButton(
                                       onPressed: () =>
                                           Navigator.of(dlg).pop(false),
-                                      child: const Text(
-                                        'Annuler',
-                                        style: TextStyle(
+                                      child: Text(
+                                        s.cancel,
+                                        style: const TextStyle(
                                           color: DuskColors.onSurfaceVariant,
                                         ),
                                       ),
@@ -416,9 +428,9 @@ class MedicationsScreen extends ConsumerWidget {
                                     TextButton(
                                       onPressed: () =>
                                           Navigator.of(dlg).pop(true),
-                                      child: const Text(
-                                        'Archiver',
-                                        style: TextStyle(
+                                      child: Text(
+                                        s.archive,
+                                        style: const TextStyle(
                                           color: DuskColors.primary,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -443,14 +455,14 @@ class MedicationsScreen extends ConsumerWidget {
                               if (context.mounted) {
                                 DuskFeedback.showSnackBar(
                                   context,
-                                  '${existing.name} archivé (historique conservé).',
+                                  s.medArchived(existing.name),
                                   isWarmAccent: true,
                                 );
                               }
                             },
-                            child: const Text(
-                              'Archiver ce traitement',
-                              style: TextStyle(
+                            child: Text(
+                              s.archiveThisMed,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -479,12 +491,13 @@ class MedicationsScreen extends ConsumerWidget {
     WidgetRef ref,
     Medication med,
   ) async {
+    final DuskStrings s = DuskStrings.of(context);
     final double defaultAdd =
         (med.initialBoxSize != null && med.initialBoxSize! > 0)
             ? med.initialBoxSize!
             : (med.type == MedicationType.acute ? 6.0 : 30.0);
     final TextEditingController ctrl = TextEditingController(
-      text: FrenchDateFormat.stockNumber(defaultAdd),
+      text: FrenchDateFormat.stockNumber(defaultAdd, isEnglish: s.isEn),
     );
 
     await showDialog<void>(
@@ -492,24 +505,24 @@ class MedicationsScreen extends ConsumerWidget {
       builder: (BuildContext ctx) => AlertDialog(
         backgroundColor: DuskColors.surfaceContainer,
         title: Text(
-          'Recharger ${med.name}',
+          s.refillTitle(med.name),
           style: const TextStyle(color: DuskColors.onSurface),
         ),
         content: TextField(
           controller: ctrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(color: DuskColors.onSurface),
-          decoration: const InputDecoration(
-            labelText: 'Quantité ajoutée',
-            labelStyle: TextStyle(color: DuskColors.onSurfaceVariant),
+          decoration: InputDecoration(
+            labelText: s.quantityAddedLabel,
+            labelStyle: const TextStyle(color: DuskColors.onSurfaceVariant),
           ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
-              'Annuler',
-              style: TextStyle(color: DuskColors.onSurfaceVariant),
+            child: Text(
+              s.cancel,
+              style: const TextStyle(color: DuskColors.onSurfaceVariant),
             ),
           ),
           TextButton(
@@ -529,13 +542,19 @@ class MedicationsScreen extends ConsumerWidget {
               if (context.mounted) {
                 DuskFeedback.showSnackBar(
                   context,
-                  'Stock de ${med.name} rechargé (${FrenchDateFormat.stockNumber(refilled.currentStock)} restant(s)).',
+                  s.stockRefilled(
+                    med.name,
+                    FrenchDateFormat.stockNumber(
+                      refilled.currentStock,
+                      isEnglish: s.isEn,
+                    ),
+                  ),
                 );
               }
             },
-            child: const Text(
-              'Ajouter',
-              style: TextStyle(
+            child: Text(
+              s.add,
+              style: const TextStyle(
                 color: DuskColors.secondary,
                 fontWeight: FontWeight.w700,
               ),
@@ -549,6 +568,7 @@ class MedicationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final DuskStrings s = DuskStrings.of(context);
     final AsyncValue<List<Medication>> preventiveAsync =
         ref.watch(preventiveMedicationsProvider);
     final AsyncValue<List<Medication>> acuteAsync =
@@ -561,11 +581,11 @@ class MedicationsScreen extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            const Expanded(
+            Expanded(
               child: Text(
-                'Mes traitements',
+                s.myMedicationsTitle,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
                   color: DuskColors.onSurface,
@@ -584,9 +604,9 @@ class MedicationsScreen extends ConsumerWidget {
                 ),
               ),
               onPressed: () => _openMedicationFormSheet(context, ref),
-              child: const Text(
-                '+ Ajouter',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              child: Text(
+                s.addPlus,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -594,9 +614,9 @@ class MedicationsScreen extends ConsumerWidget {
         const SizedBox(height: 24),
 
         // 2. Section 1 : Traitement de fond (quotidien)
-        const Text(
-          'Traitement de fond (quotidien)',
-          style: TextStyle(
+        Text(
+          s.preventiveSectionTitle,
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
             color: DuskColors.secondary,
@@ -606,13 +626,13 @@ class MedicationsScreen extends ConsumerWidget {
         preventiveAsync.when(
           loading: () => const SizedBox.shrink(),
           error: (Object err, StackTrace _) => Text(
-            'Erreur : $err',
+            s.genericError(err),
             style: const TextStyle(color: DuskColors.onSurfaceVariant),
           ),
           data: (List<Medication> meds) {
             if (meds.isEmpty) {
-              return const _EmptySectionCard(
-                message: 'Aucun traitement de fond enregistré.',
+              return _EmptySectionCard(
+                message: s.noPreventiveSaved,
               );
             }
             return Column(
@@ -636,9 +656,9 @@ class MedicationsScreen extends ConsumerWidget {
         const SizedBox(height: 24),
 
         // 3. Section 2 : Traitements de crise (si besoin / PRN)
-        const Text(
-          'Traitements de crise (si besoin / PRN)',
-          style: TextStyle(
+        Text(
+          s.acuteSectionTitle,
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
             color: DuskColors.primary,
@@ -648,13 +668,13 @@ class MedicationsScreen extends ConsumerWidget {
         acuteAsync.when(
           loading: () => const SizedBox.shrink(),
           error: (Object err, StackTrace _) => Text(
-            'Erreur : $err',
+            s.genericError(err),
             style: const TextStyle(color: DuskColors.onSurfaceVariant),
           ),
           data: (List<Medication> meds) {
             if (meds.isEmpty) {
-              return const _EmptySectionCard(
-                message: 'Aucun traitement de crise (PRN) enregistré.',
+              return _EmptySectionCard(
+                message: s.noAcuteSaved,
               );
             }
             return Column(
@@ -676,9 +696,9 @@ class MedicationsScreen extends ConsumerWidget {
         ),
 
         const SizedBox(height: 12),
-        const Text(
-          'Les prises de fond ne créent jamais d\'épisode de crise dans votre journal.',
-          style: TextStyle(
+        Text(
+          s.preventiveSeparationHint,
+          style: const TextStyle(
             fontSize: 14,
             color: DuskColors.onSurfaceVariant,
           ),
@@ -701,6 +721,7 @@ class _MedicationStockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final DuskStrings s = DuskStrings.of(context);
     final bool isLowStock =
         medication.currentStock <= medication.refillThreshold;
     final double maxRef =
@@ -713,12 +734,14 @@ class _MedicationStockCard extends StatelessWidget {
         : '${medication.name} ${medication.dosageLabel}';
     final String schedule = medication.type == MedicationType.preventive
         ? (medication.reminderTimes.isEmpty
-            ? 'Prise quotidienne'
-            : 'Tous les jours à ${medication.reminderTimes.join(' · ')}')
-        : 'Si besoin (crise)';
+            ? s.dailyIntakeLabel
+            : s.everyDayAt(medication.reminderTimes.join(' · ')))
+        : s.asNeededCrisis;
+    final String stockNum =
+        FrenchDateFormat.stockNumber(medication.currentStock, isEnglish: s.isEn);
     final String stockText = isLowStock
-        ? 'Plus que ${FrenchDateFormat.stockNumber(medication.currentStock)} ${medication.unitLabel}(s) — Renouveler'
-        : '${FrenchDateFormat.stockNumber(medication.currentStock)} ${medication.unitLabel}(s) restant(s)';
+        ? s.lowStockLabel(stockNum, medication.unitLabel)
+        : s.stockRemainingLabel(stockNum, medication.unitLabel);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -768,9 +791,9 @@ class _MedicationStockCard extends StatelessWidget {
                           color: DuskColors.secondaryContainer,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
-                          'Rappel critique actif',
-                          style: TextStyle(
+                        child: Text(
+                          s.criticalReminderActive,
+                          style: const TextStyle(
                             fontSize: 12,
                             color: DuskColors.onSecondaryContainer,
                           ),
@@ -782,7 +805,7 @@ class _MedicationStockCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Tooltip(
-                message: 'Modifier ${medication.name}',
+                message: s.editTooltip(medication.name),
                 child: InkWell(
                   onTap: onEdit,
                   borderRadius: BorderRadius.circular(9999),
@@ -839,9 +862,9 @@ class _MedicationStockCard extends StatelessWidget {
               ),
             ),
             onPressed: onRefill,
-            child: const Text(
-              'Recharger le stock',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            child: Text(
+              s.refillStockButton,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ),
         ],

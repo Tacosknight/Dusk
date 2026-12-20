@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/l10n/dusk_strings.dart';
 import '../../../core/notifications/notification_providers.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/dusk_theme.dart';
@@ -32,6 +33,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     if (_generatingPdf) {
       return;
     }
+    final DuskStrings s = DuskStrings.of(context);
     DuskFeedback.medium();
     setState(() {
       _generatingPdf = true;
@@ -40,14 +42,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     try {
       await ref.read(medicalPdfGeneratorProvider).sharePdf(
             data,
-            filename: 'dusk_rapport_${_selectedPeriod.days}j.pdf',
+            filename: s.isEn
+                ? 'dusk_report_${_selectedPeriod.days}d.pdf'
+                : 'dusk_rapport_${_selectedPeriod.days}j.pdf',
+            isEnglish: s.isEn,
           );
       if (mounted) {
-        setState(() => _statusMessage = 'Synthèse PDF prête pour le partage.');
+        setState(() => _statusMessage = s.pdfReadyMessage);
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _statusMessage = 'Erreur export PDF : $e');
+        setState(() => _statusMessage = s.pdfExportError(e));
       }
     } finally {
       if (mounted) {
@@ -57,6 +62,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Future<void> _exportBackupJson() async {
+    final DuskStrings s = DuskStrings.of(context);
     DuskFeedback.medium();
     final String json =
         await ref.read(localBackupServiceProvider).exportToJsonString();
@@ -76,11 +82,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         return;
       }
       if (saved) {
-        const String msg = 'Sauvegarde JSON enregistrée dans votre appareil.';
-        setState(() => _statusMessage = msg);
-        DuskFeedback.showSnackBar(context, msg);
+        setState(() => _statusMessage = s.backupSaved);
+        DuskFeedback.showSnackBar(context, s.backupSaved);
       } else {
-        setState(() => _statusMessage = 'Sauvegarde annulée.');
+        setState(() => _statusMessage = s.backupCancelled);
       }
       return;
     }
@@ -90,12 +95,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     if (!mounted) {
       return;
     }
-    const String msg = 'Sauvegarde JSON copiée dans le presse-papiers.';
-    setState(() => _statusMessage = msg);
-    DuskFeedback.showSnackBar(context, msg);
+    setState(() => _statusMessage = s.backupCopied);
+    DuskFeedback.showSnackBar(context, s.backupCopied);
   }
 
   Future<void> _applyRestore(String rawJson) async {
+    final DuskStrings s = DuskStrings.of(context);
     final BackupRestoreSummary summary = await ref
         .read(localBackupServiceProvider)
         .restoreFromJsonString(rawJson);
@@ -117,33 +122,38 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     if (!mounted) {
       return;
     }
-    final String msg =
-        'Restauration réussie : ${summary.medicationsCount} traitements, '
-        '${summary.crisisEventsCount} crises.';
+    final String msg = s.restoreSuccess(
+      summary.medicationsCount,
+      summary.crisisEventsCount,
+    );
     setState(() => _statusMessage = msg);
     DuskFeedback.showSnackBar(context, msg);
   }
 
   Future<bool> _confirmRestoreDialog(ValidatedBackupPayload payload) async {
-    final String exportDate =
-        '${FrenchDateFormat.dayMonth(payload.exportedAt)} à ${FrenchDateFormat.timeHm(payload.exportedAt)}';
+    final DuskStrings s = DuskStrings.of(context);
+    final String exportDate = FrenchDateFormat.dayMonth(
+      payload.exportedAt,
+      isEnglish: s.isEn,
+    );
+    final String exportTime = FrenchDateFormat.timeHm(payload.exportedAt);
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) {
         return AlertDialog(
           backgroundColor: DuskColors.surfaceContainer,
-          title: const Text(
-            'Confirmer la restauration ?',
-            style: TextStyle(color: DuskColors.onSurface),
+          title: Text(
+            s.confirmRestoreTitle,
+            style: const TextStyle(color: DuskColors.onSurface),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Cette action remplacera définitivement toutes les données actuelles de l\'appareil par cette sauvegarde :',
-                style: TextStyle(
+              Text(
+                s.confirmRestoreBody,
+                style: const TextStyle(
                   fontSize: 13,
                   color: DuskColors.onSurfaceVariant,
                 ),
@@ -160,7 +170,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Exportée le $exportDate',
+                      s.exportedOn(exportDate, exportTime),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -169,9 +179,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '• ${payload.medications.length} traitement(s)\n'
-                      '• ${payload.medicationLogs.length} prise(s) enregistrée(s)\n'
-                      '• ${payload.crisisEvents.length} crise(s)',
+                      s.backupPreviewCounts(
+                        payload.medications.length,
+                        payload.medicationLogs.length,
+                        payload.crisisEvents.length,
+                      ),
                       style: const TextStyle(
                         fontSize: 13,
                         color: DuskColors.onSurfaceVariant,
@@ -186,16 +198,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text(
-                'Annuler',
-                style: TextStyle(color: DuskColors.onSurfaceVariant),
+              child: Text(
+                s.cancel,
+                style: const TextStyle(color: DuskColors.onSurfaceVariant),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text(
-                'Remplacer et restaurer',
-                style: TextStyle(
+              child: Text(
+                s.replaceAndRestore,
+                style: const TextStyle(
                   color: DuskColors.primary,
                   fontWeight: FontWeight.w700,
                 ),
@@ -209,6 +221,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Future<void> _restoreFromFileOrDialog() async {
+    final DuskStrings s = DuskStrings.of(context);
     final BackupFileService fileService = ref.read(backupFileServiceProvider);
     if (fileService.isSupported) {
       final String? pickedJson = await fileService.pickJsonFile();
@@ -225,7 +238,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         final bool confirmed = await _confirmRestoreDialog(payload);
         if (!mounted || !confirmed) {
           if (mounted) {
-            setState(() => _statusMessage = 'Restauration annulée.');
+            setState(() => _statusMessage = s.restoreCancelled);
           }
           return;
         }
@@ -245,6 +258,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Future<void> _openManualRestoreDialog() async {
+    final DuskStrings s = DuskStrings.of(context);
     final TextEditingController ctrl = TextEditingController();
     String? errorText;
 
@@ -255,18 +269,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           builder: (BuildContext ctx, StateSetter setDialogState) {
             return AlertDialog(
               backgroundColor: DuskColors.surfaceContainer,
-              title: const Text(
-                'Restaurer une sauvegarde JSON',
-                style: TextStyle(color: DuskColors.onSurface),
+              title: Text(
+                s.manualRestoreTitle,
+                style: const TextStyle(color: DuskColors.onSurface),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text(
-                    'Collez le contenu d\'une sauvegarde Dusk (schemaVersion: 1). '
-                    'La validation est exécutée avant tout écrasement.',
-                    style: TextStyle(
+                  Text(
+                    s.manualRestoreHint,
+                    style: const TextStyle(
                       fontSize: 13,
                       color: DuskColors.onSurfaceVariant,
                     ),
@@ -305,9 +318,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text(
-                    'Annuler',
-                    style: TextStyle(color: DuskColors.onSurfaceVariant),
+                  child: Text(
+                    s.cancel,
+                    style: const TextStyle(color: DuskColors.onSurfaceVariant),
                   ),
                 ),
                 TextButton(
@@ -321,9 +334,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       setDialogState(() => errorText = e.message);
                     }
                   },
-                  child: const Text(
-                    'Restaurer',
-                    style: TextStyle(
+                  child: Text(
+                    s.restore,
+                    style: const TextStyle(
                       color: DuskColors.secondary,
                       fontWeight: FontWeight.w700,
                     ),
@@ -341,18 +354,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final DuskStrings s = DuskStrings.of(context);
     final AsyncValue<MedicalReportData> reportAsync =
         ref.watch(medicalReportDataProvider(period: _selectedPeriod));
     final AsyncValue<bool> quickNotifAsync =
         ref.watch(quickCrisisNotificationSettingProvider);
+    final AppLanguage currentLang =
+        ref.watch(appLanguageSettingProvider).value ?? AppLanguage.system;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
       children: <Widget>[
         // 1. En-tête
-        const Text(
-          'Rapport médecin',
-          style: TextStyle(
+        Text(
+          s.reportScreenTitle,
+          style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w700,
             color: DuskColors.onSurface,
@@ -371,9 +387,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Synthèse de consultation (PDF 1 page)',
-                style: TextStyle(
+              Text(
+                s.pdfCardTitle,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: DuskColors.onSurface,
@@ -411,7 +427,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             ),
                           ),
                           child: Text(
-                            period.label,
+                            s.reportPeriodLabel(period),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -440,14 +456,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ),
                 ),
                 error: (Object err, StackTrace _) => Text(
-                  'Erreur calcul rapport : $err',
+                  s.reportCalcError(err),
                   style: const TextStyle(color: DuskColors.onSurfaceVariant),
                 ),
                 data: (MedicalReportData data) {
                   final int totalPrnIntakes = data.acuteUsageSummaries.fold<int>(
                     0,
-                    (int sum, AcuteMedicationUsageSummary s) =>
-                        sum + s.totalIntakes,
+                    (int sum, AcuteMedicationUsageSummary item) =>
+                        sum + item.totalIntakes,
                   );
 
                   return Column(
@@ -467,9 +483,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               runSpacing: 4,
                               spacing: 8,
                               children: <Widget>[
-                                const Text(
-                                  'Aperçu fiche médicale',
-                                  style: TextStyle(
+                                Text(
+                                  s.previewCardTitle,
+                                  style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: DuskColors.onSurface,
@@ -479,6 +495,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                   FrenchDateFormat.periodRange(
                                     data.periodStart,
                                     data.periodEnd,
+                                    isEnglish: s.isEn,
                                   ),
                                   style: const TextStyle(
                                     fontSize: 13,
@@ -497,20 +514,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             Row(
                               children: <Widget>[
                                 _PreviewMetric(
-                                  value: '${data.totalCrisisDays} j',
-                                  label: 'Jours crise',
+                                  value: s.daysShort(data.totalCrisisDays),
+                                  label: s.metricCrisisDays,
                                   color: DuskColors.primary,
                                 ),
                                 _PreviewMetric(
                                   value: data.averageSeverity == null
                                       ? '—'
-                                      : '${data.averageSeverity!.toStringAsFixed(1).replaceAll('.', ',')} / 10',
-                                  label: 'Intensité moy.',
+                                      : '${s.isEn ? data.averageSeverity!.toStringAsFixed(1) : data.averageSeverity!.toStringAsFixed(1).replaceAll('.', ',')} / 10',
+                                  label: s.metricAvgSeverity,
                                   color: DuskColors.primary,
                                 ),
                                 _PreviewMetric(
-                                  value: '$totalPrnIntakes prises',
-                                  label: 'Trait. crise',
+                                  value: s.intakesCount(totalPrnIntakes),
+                                  label: s.metricAcuteIntakes,
                                   color: DuskColors.secondary,
                                 ),
                               ],
@@ -538,9 +555,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Repère de surconsommation : '
-                                        '${data.overuseAlerts.map((AcuteMedicationUsageSummary s) => '${s.displayName} (${s.distinctTreatmentDays} j / seuil ${s.periodOveruseThreshold} j)').join(', ')}. '
-                                        'À évoquer avec votre médecin.',
+                                        s.overuseBannerText(
+                                          data.overuseAlerts
+                                              .map(
+                                                (AcuteMedicationUsageSummary
+                                                        item) =>
+                                                    s.overuseItemSummary(
+                                                  item.displayName,
+                                                  item.distinctTreatmentDays,
+                                                  item.periodOveruseThreshold,
+                                                ),
+                                              )
+                                              .join(', '),
+                                        ),
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: DuskColors.onSurface,
@@ -557,8 +584,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'Tags fréquents : '
-                                  '${data.topTags.map((({String tag, int count}) t) => '${t.tag} (${t.count})').join(', ')}',
+                                  s.frequentTagsLine(
+                                    data.topTags
+                                        .map(
+                                          (({String tag, int count}) t) =>
+                                              '${s.displayTag(t.tag)} (${t.count})',
+                                        )
+                                        .join(', '),
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: DuskColors.onSurfaceVariant,
@@ -586,9 +619,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               ? null
                               : () => _generateAndSharePdf(data),
                           icon: const Icon(Icons.picture_as_pdf_outlined),
-                          label: const Text(
-                            'Générer & Partager le PDF',
-                            style: TextStyle(
+                          label: Text(
+                            s.generateSharePdf,
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
@@ -605,7 +638,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
         const SizedBox(height: 20),
 
-        // 3. Carte Préférences : Interrupteur notification permanente 1-Tap
+        // 3. Carte Préférences : Notification permanente 1-Tap & Langue
         Material(
           color: DuskColors.surfaceContainer,
           shape: RoundedRectangleBorder(
@@ -615,40 +648,113 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Notification permanente 1-Tap',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: DuskColors.onSurface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    s.persistentNotifTitle,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: DuskColors.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    s.persistentNotifSubtitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: DuskColors.onSurfaceVariant,
+                    ),
+                  ),
+                  activeThumbColor: DuskColors.secondary,
+                  value: quickNotifAsync.value ?? true,
+                  onChanged: (bool enabled) async {
+                    DuskFeedback.selection();
+                    await ref
+                        .read(quickCrisisNotificationSettingProvider.notifier)
+                        .setEnabled(enabled);
+                    if (context.mounted) {
+                      DuskFeedback.showSnackBar(
+                        context,
+                        enabled ? s.shortcutEnabled : s.shortcutHidden,
+                        isWarmAccent: !enabled,
+                      );
+                    }
+                  },
                 ),
-              ),
-              subtitle: const Text(
-                'Garde un bouton « Déclarer une crise » discret dans la barre de notifications.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: DuskColors.onSurfaceVariant,
+                const Divider(color: DuskColors.outlineVariant, height: 16),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        s.languageTitle,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: DuskColors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: AppLanguage.values.map((AppLanguage lang) {
+                          final bool selected = lang == currentLang;
+                          final String label = switch (lang) {
+                            AppLanguage.system => s.languageSystem,
+                            AppLanguage.fr => s.languageFrench,
+                            AppLanguage.en => s.languageEnglish,
+                          };
+                          return Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: lang == AppLanguage.en ? 0 : 8,
+                              ),
+                              child: InkWell(
+                                onTap: () {
+                                  DuskFeedback.selection();
+                                  ref
+                                      .read(appLanguageSettingProvider.notifier)
+                                      .setLanguage(lang);
+                                },
+                                borderRadius: BorderRadius.circular(9999),
+                                child: Container(
+                                  constraints:
+                                      const BoxConstraints(minHeight: 44),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? DuskColors.surfaceContainerHigh
+                                        : DuskColors.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(9999),
+                                    border: Border.all(
+                                      color: selected
+                                          ? DuskColors.outline
+                                          : DuskColors.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    label,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected
+                                          ? DuskColors.onSurface
+                                          : DuskColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(growable: false),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              activeThumbColor: DuskColors.secondary,
-              value: quickNotifAsync.value ?? true,
-              onChanged: (bool enabled) async {
-                DuskFeedback.selection();
-                await ref
-                    .read(quickCrisisNotificationSettingProvider.notifier)
-                    .setEnabled(enabled);
-                if (context.mounted) {
-                  DuskFeedback.showSnackBar(
-                    context,
-                    enabled
-                        ? 'Raccourci permanent activé.'
-                        : 'Raccourci permanent masqué.',
-                    isWarmAccent: !enabled,
-                  );
-                }
-              },
+              ],
             ),
           ),
         ),
@@ -666,9 +772,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Confidentialité 100 % locale',
-                style: TextStyle(
+              Text(
+                s.localPrivacyTitle,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: DuskColors.onSurface,
@@ -683,18 +789,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: DuskColors.outlineVariant),
                 ),
-                child: const Row(
+                child: Row(
                   children: <Widget>[
-                    Icon(
+                    const Icon(
                       Icons.lock_outline,
                       size: 20,
                       color: DuskColors.secondary,
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Aucun compte · Aucune pub · Données uniquement sur cet appareil',
-                        style: TextStyle(
+                        s.localPrivacyBadge,
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: DuskColors.onSurfaceVariant,
@@ -719,9 +825,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         ),
                       ),
                       onPressed: _exportBackupJson,
-                      child: const Text(
-                        'Sauvegarder (.json)',
-                        style: TextStyle(
+                      child: Text(
+                        s.backupButton,
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -739,9 +845,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       ),
                     ),
                     onPressed: _restoreFromFileOrDialog,
-                    child: const Text(
-                      'Restaurer',
-                      style: TextStyle(
+                    child: Text(
+                      s.restore,
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -764,10 +870,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
 
         const SizedBox(height: 20),
-        const Text(
-          'Dusk — Gratuit, sans pub et indépendant',
+        Text(
+          s.footerTagline,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 14,
             color: DuskColors.onSurfaceVariant,
           ),

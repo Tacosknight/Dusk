@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/l10n/dusk_strings.dart';
 import '../../../core/theme/dusk_theme.dart';
 import '../../../core/utils/dusk_feedback.dart';
 import '../../../core/utils/french_date_format.dart';
@@ -167,11 +168,12 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
           _selectedNewAcuteIds.remove(med.id);
         }
       });
+      final DuskStrings s = DuskStrings.of(context);
       DuskFeedback.showSnackBar(
         context,
         willSelect
-            ? '$medLabel sélectionné (déduit à l\'enregistrement).'
-            : '$medLabel retiré.',
+            ? s.acuteSelectedDraft(medLabel)
+            : s.acuteRemoved(medLabel),
         isWarmAccent: !willSelect,
         duration: const Duration(seconds: 2),
       );
@@ -195,9 +197,10 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
         if (!mounted) {
           return;
         }
+        final DuskStrings s = DuskStrings.of(context);
         DuskFeedback.showSnackBar(
           context,
-          '$medLabel retiré · stock restauré.',
+          s.acuteRemovedRestored(medLabel),
           isWarmAccent: true,
           duration: const Duration(seconds: 2),
         );
@@ -213,17 +216,25 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
         if (!mounted) {
           return;
         }
+        final DuskStrings s = DuskStrings.of(context);
         DuskFeedback.showSnackBar(
           context,
-          '$medLabel ajouté · ${FrenchDateFormat.stockNumber(attached.intakeResult.newStock)} restant(s).',
+          s.acuteAddedRemaining(
+            medLabel,
+            FrenchDateFormat.stockNumber(
+              attached.intakeResult.newStock,
+              isEnglish: s.isEn,
+            ),
+          ),
           duration: const Duration(seconds: 2),
         );
       }
     } catch (e) {
       if (mounted) {
+        final DuskStrings s = DuskStrings.of(context);
         DuskFeedback.showSnackBar(
           context,
-          'Impossible de modifier le traitement : $e',
+          s.medUpdateError(e),
           isWarmAccent: true,
         );
       }
@@ -278,19 +289,21 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
       }
 
       if (mounted) {
+        final DuskStrings s = DuskStrings.of(context);
         final bool isEdit = widget.crisisId != null;
         DuskFeedback.medium();
         DuskFeedback.showSnackBar(
           context,
-          isEdit ? 'Crise mise à jour.' : 'Crise enregistrée.',
+          isEdit ? s.crisisUpdated : s.crisisSaved,
         );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
       if (mounted) {
+        final DuskStrings s = DuskStrings.of(context);
         DuskFeedback.showSnackBar(
           context,
-          'Erreur lors de l\'enregistrement : $e',
+          s.saveError(e),
           isWarmAccent: true,
         );
       }
@@ -306,31 +319,32 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
     if (crisisId == null) {
       return;
     }
+    final DuskStrings s = DuskStrings.of(context);
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         backgroundColor: DuskColors.surfaceContainer,
-        title: const Text(
-          'Supprimer cette crise ?',
-          style: TextStyle(color: DuskColors.onSurface),
+        title: Text(
+          s.deleteCrisisDialogTitle,
+          style: const TextStyle(color: DuskColors.onSurface),
         ),
-        content: const Text(
-          'Les prises de traitement de crise associées seront annulées et leur stock restauré.',
-          style: TextStyle(color: DuskColors.onSurfaceVariant),
+        content: Text(
+          s.deleteCrisisDialogBody,
+          style: const TextStyle(color: DuskColors.onSurfaceVariant),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text(
-              'Annuler',
-              style: TextStyle(color: DuskColors.onSurfaceVariant),
+            child: Text(
+              s.cancel,
+              style: const TextStyle(color: DuskColors.onSurfaceVariant),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text(
-              'Supprimer',
-              style: TextStyle(
+            child: Text(
+              s.delete,
+              style: const TextStyle(
                 color: DuskColors.primary,
                 fontWeight: FontWeight.w700,
               ),
@@ -348,7 +362,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
           DuskFeedback.medium();
           DuskFeedback.showSnackBar(
             context,
-            'Crise supprimée · stock restauré.',
+            s.crisisDeleted,
             isWarmAccent: true,
           );
           Navigator.of(context).pop(true);
@@ -357,7 +371,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
         if (mounted) {
           DuskFeedback.showSnackBar(
             context,
-            'Erreur lors de la suppression : $e',
+            s.deleteError(e),
             isWarmAccent: true,
           );
         }
@@ -367,6 +381,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final DuskStrings s = DuskStrings.of(context);
     final AsyncValue<List<Medication>> acuteAsync =
         ref.watch(acuteMedicationsProvider);
 
@@ -375,8 +390,8 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
         : _selectedNewAcuteIds;
 
     final String summaryLine =
-        '${FrenchDateFormat.dayMonth(_startedAt)} · ${FrenchDateFormat.timeHm(_startedAt)} — '
-        '${_duration == null ? 'En cours' : 'Durée : ${FrenchDateFormat.durationLabel(_duration)}'}';
+        '${FrenchDateFormat.dayMonth(_startedAt, isEnglish: s.isEn)} · ${FrenchDateFormat.timeHm(_startedAt)} — '
+        '${_duration == null ? s.ongoing : s.summaryDuration(FrenchDateFormat.durationLabel(_duration, isEnglish: s.isEn))}';
 
     return Scaffold(
       backgroundColor: DuskColors.background,
@@ -411,10 +426,10 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Détails de la crise',
-                      style: TextStyle(
+                      s.crisisDetailTitle,
+                      style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: DuskColors.onSurface,
@@ -423,7 +438,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                   ),
                   if (widget.crisisId != null)
                     IconButton(
-                      tooltip: 'Supprimer la crise',
+                      tooltip: s.deleteCrisisTooltip,
                       onPressed: _confirmDelete,
                       icon: const Icon(
                         Icons.delete_outline,
@@ -447,9 +462,9 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                       children: <Widget>[
                         // 2. Sélecteur de temps rétroactif
-                        const Text(
-                          'Quand la crise a-t-elle commencé ?',
-                          style: TextStyle(
+                        Text(
+                          s.whenDidItStart,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: DuskColors.onSurfaceVariant,
@@ -461,18 +476,18 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                           runSpacing: 8,
                           children: <Widget>[
                             _PresetPill(
-                              label: 'Maintenant',
+                              label: s.presetNow,
                               selected: _preset == _TimePreset.now,
                               onTap: () => _applyPreset(_TimePreset.now),
                             ),
                             _PresetPill(
-                              label: 'Hier soir',
+                              label: s.presetLastNight,
                               selected: _preset == _TimePreset.yesterdayEvening,
                               onTap: () =>
                                   _applyPreset(_TimePreset.yesterdayEvening),
                             ),
                             _PresetPill(
-                              label: 'Choisir date/heure',
+                              label: s.presetCustom,
                               selected: _preset == _TimePreset.custom,
                               onTap: () => _applyPreset(_TimePreset.custom),
                             ),
@@ -517,7 +532,10 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                           ].map((Duration? d) {
                             final bool selected = _duration == d;
                             return _PresetPill(
-                              label: FrenchDateFormat.durationLabel(d),
+                              label: FrenchDateFormat.durationLabel(
+                                d,
+                                isEnglish: s.isEn,
+                              ),
                               selected: selected,
                               minHeight: 44,
                               onTap: () {
@@ -531,9 +549,9 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                         const SizedBox(height: 28),
 
                         // 3. Intensité de la douleur
-                        const Text(
-                          'Intensité de la douleur',
-                          style: TextStyle(
+                        Text(
+                          s.painIntensityTitle,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: DuskColors.onSurfaceVariant,
@@ -553,10 +571,10 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                               Text.rich(
                                 TextSpan(
                                   children: _severity == null
-                                      ? const <InlineSpan>[
+                                      ? <InlineSpan>[
                                           TextSpan(
-                                            text: 'Non renseignée',
-                                            style: TextStyle(
+                                            text: s.notSpecified,
+                                            style: const TextStyle(
                                               color:
                                                   DuskColors.onSurfaceVariant,
                                             ),
@@ -572,6 +590,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                                           TextSpan(
                                             text: FrenchDateFormat.severityWord(
                                               _severity!,
+                                              isEnglish: s.isEn,
                                             ),
                                             style: const TextStyle(
                                               color: DuskColors.primary,
@@ -612,27 +631,27 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                                   },
                                 ),
                               ),
-                              const Row(
+                              Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: <Widget>[
                                   Text(
-                                    '1 · Légère',
-                                    style: TextStyle(
+                                    s.scaleMild,
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: DuskColors.onSurfaceVariant,
                                     ),
                                   ),
                                   Text(
-                                    '5 · Modérée',
-                                    style: TextStyle(
+                                    s.scaleModerate,
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: DuskColors.onSurfaceVariant,
                                     ),
                                   ),
                                   Text(
-                                    '10 · Intense',
-                                    style: TextStyle(
+                                    s.scaleSevere,
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: DuskColors.onSurfaceVariant,
                                     ),
@@ -646,9 +665,9 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                         const SizedBox(height: 28),
 
                         // 4. Médicament de crise pris (PRN / acute uniquement)
-                        const Text(
-                          'Médicament de crise pris (optionnel)',
-                          style: TextStyle(
+                        Text(
+                          s.acuteMedsTitle,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: DuskColors.onSurfaceVariant,
@@ -660,9 +679,9 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                           error: (_, __) => const SizedBox.shrink(),
                           data: (List<Medication> acuteMeds) {
                             if (acuteMeds.isEmpty) {
-                              return const Text(
-                                'Aucun traitement de crise configuré.',
-                                style: TextStyle(
+                              return Text(
+                                s.noAcuteConfigured,
+                                style: const TextStyle(
                                   color: DuskColors.onSurfaceVariant,
                                   fontSize: 14,
                                 ),
@@ -733,9 +752,9 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                         const SizedBox(height: 24),
 
                         // 5. Tags rapides & note libre
-                        const Text(
-                          'Déclencheurs & symptômes (optionnel)',
-                          style: TextStyle(
+                        Text(
+                          s.triggersAndSymptomsTitle,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: DuskColors.onSurfaceVariant,
@@ -751,7 +770,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                           }.map((String tag) {
                             final bool selected = _selectedTags.contains(tag);
                             return _PresetPill(
-                              label: tag,
+                              label: s.displayTag(tag),
                               selected: selected,
                               minHeight: 44,
                               onTap: () {
@@ -772,8 +791,7 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                           controller: _noteController,
                           style: const TextStyle(color: DuskColors.onSurface),
                           decoration: InputDecoration(
-                            hintText:
-                                'Ajouter un déclencheur ou symptôme (optionnel)',
+                            hintText: s.noteHint,
                             hintStyle: const TextStyle(
                               color: DuskColors.onSurfaceVariant,
                             ),
@@ -821,9 +839,9 @@ class _CrisisDetailScreenState extends ConsumerState<CrisisDetailScreen> {
                     ),
                   ),
                   onPressed: _saving ? null : _save,
-                  child: const Text(
-                    'Enregistrer',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  child: Text(
+                    s.save,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),

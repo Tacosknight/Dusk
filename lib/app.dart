@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/database/database.dart';
+import 'core/l10n/dusk_strings.dart';
 import 'core/notifications/notification_providers.dart';
 import 'core/notifications/quick_crisis_launcher.dart';
+import 'core/settings/app_settings_service.dart';
 import 'core/theme/dusk_theme.dart';
 import 'core/theme/ultra_dark_mode_provider.dart';
 import 'core/utils/dusk_feedback.dart';
@@ -16,18 +18,28 @@ import 'features/medications/presentation/medications_screen.dart';
 import 'features/reports/application/reports_providers.dart';
 import 'features/reports/presentation/reports_screen.dart';
 
-class DuskApp extends StatelessWidget {
+class DuskApp extends ConsumerWidget {
   const DuskApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLanguage appLanguage =
+        ref.watch(appLanguageSettingProvider).value ?? AppLanguage.system;
+    final Locale? resolvedLocale = switch (appLanguage) {
+      AppLanguage.system => null,
+      AppLanguage.fr => const Locale('fr', 'FR'),
+      AppLanguage.en => const Locale('en', 'US'),
+    };
+
     return MaterialApp(
       title: 'Dusk',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('fr', 'FR'),
+      locale: resolvedLocale,
       supportedLocales: const <Locale>[
-        Locale('fr', 'FR'),
+        Locale('en'),
+        Locale('en', 'US'),
         Locale('fr'),
+        Locale('fr', 'FR'),
       ],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: DuskTheme.dark(),
@@ -76,9 +88,10 @@ class _DuskShellScreenState extends ConsumerState<DuskShellScreen>
       return;
     }
     setState(() => _selectedIndex = 0);
+    final DuskStrings s = DuskStrings.of(context);
     DuskFeedback.showSnackBar(
       context,
-      'Crise horodatée à ${FrenchDateFormat.timeHm(draft.startedAt)}.',
+      s.crisisTimestamped(FrenchDateFormat.timeHm(draft.startedAt)),
       isWarmAccent: true,
     );
   }
@@ -109,6 +122,7 @@ class _DuskShellScreenState extends ConsumerState<DuskShellScreen>
   @override
   Widget build(BuildContext context) {
     final bool ultraDark = ref.watch(ultraDarkModeProvider);
+    final DuskStrings s = DuskStrings.of(context);
 
     final List<Widget> screens = <Widget>[
       HomeScreen(onOpenMedicationsTab: () => _selectTab(2)),
@@ -144,25 +158,25 @@ class _DuskShellScreenState extends ConsumerState<DuskShellScreen>
                 children: <Widget>[
                   _NavTabItem(
                     icon: Icons.home_outlined,
-                    label: 'Accueil',
+                    label: s.navHome,
                     selected: _selectedIndex == 0,
                     onTap: () => _selectTab(0),
                   ),
                   _NavTabItem(
                     icon: Icons.history_outlined,
-                    label: 'Historique',
+                    label: s.navHistory,
                     selected: _selectedIndex == 1,
                     onTap: () => _selectTab(1),
                   ),
                   _NavTabItem(
                     icon: Icons.medication_outlined,
-                    label: 'Traitements',
+                    label: s.navMedications,
                     selected: _selectedIndex == 2,
                     onTap: () => _selectTab(2),
                   ),
                   _NavTabItem(
                     icon: Icons.description_outlined,
-                    label: 'Rapport',
+                    label: s.navReport,
                     selected: _selectedIndex == 3,
                     onTap: () => _selectTab(3),
                   ),

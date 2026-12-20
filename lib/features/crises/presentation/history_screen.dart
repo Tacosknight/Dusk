@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/l10n/dusk_strings.dart';
 import '../../../core/theme/dusk_theme.dart';
 import '../../../core/utils/dusk_feedback.dart';
 import '../../../core/utils/french_date_format.dart';
@@ -69,6 +70,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final DuskStrings s = DuskStrings.of(context);
     final AsyncValue<Map<int, CrisisCalendarDay>> summaryAsync =
         ref.watch(monthlyCalendarSummaryProvider(year: _year, month: _month));
     final AsyncValue<List<CrisisEvent>> crisesAsync =
@@ -80,8 +82,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       orElse: () => 0,
     );
 
-    final String selectedLabel =
-        FrenchDateFormat.dayMonth(DateTime(_year, _month, _selectedDay));
+    final String selectedLabel = FrenchDateFormat.dayMonth(
+      DateTime(_year, _month, _selectedDay),
+      isEnglish: s.isEn,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
@@ -92,11 +96,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           children: <Widget>[
             _RoundIconButton(
               icon: Icons.chevron_left,
-              tooltip: 'Mois précédent',
+              tooltip: s.previousMonth,
               onTap: () => _changeMonth(-1),
             ),
             Text(
-              FrenchDateFormat.monthYear(_year, _month),
+              FrenchDateFormat.monthYear(_year, _month, isEnglish: s.isEn),
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
@@ -105,14 +109,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
             _RoundIconButton(
               icon: Icons.chevron_right,
-              tooltip: 'Mois suivant',
+              tooltip: s.nextMonth,
               onTap: () => _changeMonth(1),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
-          '$crisisDaysCount jour(s) de crise ce mois-ci',
+          s.crisisDaysThisMonth(crisisDaysCount),
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 14,
@@ -132,16 +136,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
           child: Column(
             children: <Widget>[
-              const Row(
-                children: <Widget>[
-                  _WeekdayHeader('L'),
-                  _WeekdayHeader('M'),
-                  _WeekdayHeader('M'),
-                  _WeekdayHeader('J'),
-                  _WeekdayHeader('V'),
-                  _WeekdayHeader('S'),
-                  _WeekdayHeader('D'),
-                ],
+              Row(
+                children: s.weekdayLetters
+                    .map(_WeekdayHeader.new)
+                    .toList(growable: false),
               ),
               const SizedBox(height: 10),
               summaryAsync.when(
@@ -153,7 +151,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
                 error: (Object err, StackTrace _) => Text(
-                  'Erreur calendrier : $err',
+                  s.calendarError(err),
                   style: const TextStyle(color: DuskColors.onSurfaceVariant),
                 ),
                 data: (Map<int, CrisisCalendarDay> daysMap) =>
@@ -162,26 +160,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const SizedBox(height: 12),
               const Divider(color: DuskColors.outlineVariant, height: 1),
               const SizedBox(height: 10),
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   _LegendDot(
                     fill: DuskColors.surfaceContainerHigh,
                     border: DuskColors.outlineVariant,
-                    label: 'Calme',
+                    label: s.legendCalm,
                   ),
-                  SizedBox(width: 16),
+                  const SizedBox(width: 16),
                   _LegendDot(
                     fill: DuskColors.secondary,
                     border: DuskColors.secondary,
-                    label: 'Fond pris',
+                    label: s.legendPreventive,
                     small: true,
                   ),
-                  SizedBox(width: 16),
+                  const SizedBox(width: 16),
                   _LegendDot(
-                    fill: Color(0x80D17B54),
+                    fill: const Color(0x80D17B54),
                     border: DuskColors.primary,
-                    label: 'Crise',
+                    label: s.legendCrisis,
                   ),
                 ],
               ),
@@ -204,7 +202,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
             onPressed: _openBackfillForSelectedDay,
             child: Text(
-              '+ Ajouter une crise oubliée le $selectedLabel',
+              s.addMissedCrisis(selectedLabel),
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ),
@@ -212,9 +210,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         const SizedBox(height: 24),
 
         // 4. Chronologie verticale (startedAt DESC)
-        const Text(
-          'Derniers événements',
-          style: TextStyle(
+        Text(
+          s.recentEvents,
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
             color: DuskColors.onSurfaceVariant,
@@ -224,7 +222,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         crisesAsync.when(
           loading: () => const SizedBox.shrink(),
           error: (Object err, StackTrace _) => Text(
-            'Erreur historique : $err',
+            s.historyError(err),
             style: const TextStyle(color: DuskColors.onSurfaceVariant),
           ),
           data: (List<CrisisEvent> crises) {
@@ -236,9 +234,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: DuskColors.outlineVariant),
                 ),
-                child: const Text(
-                  'Aucune crise enregistrée sur ce mois.',
-                  style: TextStyle(
+                child: Text(
+                  s.noCrisesThisMonth,
+                  style: const TextStyle(
                     fontSize: 14,
                     color: DuskColors.onSurfaceVariant,
                   ),
@@ -250,11 +248,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               children: crises.map((CrisisEvent crisis) {
                 final Duration? dur = crisis.endedAt?.difference(crisis.startedAt);
                 final String sevLabel = crisis.severity == null
-                    ? (crisis.isDraft ? 'Brouillon' : 'Crise')
-                    : 'Crise (${crisis.severity}/10)';
+                    ? (crisis.isDraft ? s.draftLabel : s.crisisLabel)
+                    : s.crisisWithSeverity(crisis.severity!);
                 final String details = <String>[
                   FrenchDateFormat.timeHm(crisis.startedAt),
-                  if (dur != null) 'Durée ${FrenchDateFormat.durationLabel(dur)}',
+                  if (dur != null)
+                    s.durationPrefix(
+                      FrenchDateFormat.durationLabel(dur, isEnglish: s.isEn),
+                    ),
                   if (crisis.note != null && crisis.note!.isNotEmpty)
                     crisis.note!,
                 ].join(' · ');
@@ -279,7 +280,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   children: <InlineSpan>[
                                     TextSpan(
                                       text:
-                                          '${FrenchDateFormat.dayMonth(crisis.startedAt)} · ',
+                                          '${FrenchDateFormat.dayMonth(crisis.startedAt, isEnglish: s.isEn)} · ',
                                       style: const TextStyle(
                                         color: DuskColors.onSurface,
                                       ),
@@ -319,7 +320,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         const SizedBox(width: 12),
                         _RoundIconButton(
                           icon: Icons.edit_outlined,
-                          tooltip: 'Modifier',
+                          tooltip: s.edit,
                           onTap: () => _openEditCrisis(crisis.id),
                         ),
                       ],

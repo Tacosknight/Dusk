@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/l10n/dusk_strings.dart';
 import '../../../core/notifications/notification_diagnostic_state.dart';
 import '../../../core/notifications/notification_providers.dart';
 import '../../../core/theme/dusk_theme.dart';
@@ -35,9 +36,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) {
       return;
     }
+    final DuskStrings s = DuskStrings.of(context);
     DuskFeedback.showSnackBar(
       context,
-      'Crise horodatée à ${FrenchDateFormat.timeHm(draft.startedAt)}.',
+      s.crisisTimestamped(FrenchDateFormat.timeHm(draft.startedAt)),
       isWarmAccent: true,
     );
   }
@@ -59,9 +61,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) {
       return;
     }
+    final DuskStrings s = DuskStrings.of(context);
     _showCalmSnackBar(
-      'Crise clôturée (durée ${FrenchDateFormat.durationLabel(duration)}).',
-      actionLabel: 'Annuler',
+      s.crisisClosed(
+        FrenchDateFormat.durationLabel(duration, isEnglish: s.isEn),
+      ),
+      actionLabel: s.undo,
       onAction: () {
         DuskFeedback.light();
         controller.completeDraftOrUpdate(
@@ -83,8 +88,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) {
         return;
       }
+      final DuskStrings s = DuskStrings.of(context);
       _showCalmSnackBar(
-        'Prise annulée · stock de ${item.medication.name} restauré.',
+        s.intakeCancelled(item.medication.name),
         isWarmAccent: true,
       );
       return;
@@ -98,9 +104,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) {
       return;
     }
+    final DuskStrings s = DuskStrings.of(context);
     _showCalmSnackBar(
-      '${item.medication.name} validé (${FrenchDateFormat.stockNumber(result.newStock)} restant(s)).',
-      actionLabel: 'Annuler',
+      s.intakeValidated(
+        item.medication.name,
+        FrenchDateFormat.stockNumber(result.newStock, isEnglish: s.isEn),
+      ),
+      actionLabel: s.undo,
       onAction: () {
         DuskFeedback.light();
         controller.undoLastIntake(result.log.id);
@@ -116,14 +126,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     if (acuteMeds.isEmpty) {
-      _showCalmSnackBar(
-        'Ajoutez un traitement de crise (PRN) dans l\'onglet Traitements.',
-      );
+      final DuskStrings s = DuskStrings.of(context);
+      _showCalmSnackBar(s.addAcuteFirst);
       return;
     }
 
     Medication selected = acuteMeds.first;
     double dose = selected.defaultDose;
+    final DuskStrings s = DuskStrings.of(context);
 
     await showModalBottomSheet<void>(
       context: context,
@@ -142,9 +152,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text(
-                      'Enregistrer une prise de crise',
-                      style: TextStyle(
+                    Text(
+                      s.prnSheetTitle,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: DuskColors.onSurface,
@@ -174,9 +184,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       }).toList(growable: false),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Dose prise',
-                      style: TextStyle(
+                    Text(
+                      s.doseTakenLabel,
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: DuskColors.onSurfaceVariant,
@@ -187,7 +197,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       spacing: 8,
                       children: const <double>[0.5, 1.0, 1.5, 2.0].map((double v) {
                         return _DuskPill(
-                          label: FrenchDateFormat.stockNumber(v),
+                          label: FrenchDateFormat.stockNumber(
+                            v,
+                            isEnglish: s.isEn,
+                          ),
                           selected: dose == v,
                           activeColor: DuskColors.surfaceContainerHigh,
                           activeTextColor: DuskColors.onSurface,
@@ -222,15 +235,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             return;
                           }
                           _showCalmSnackBar(
-                            '${selected.name} enregistré (${FrenchDateFormat.stockNumber(result.newStock)} restant(s)).',
-                            actionLabel: 'Annuler',
+                            s.prnRecorded(
+                              selected.name,
+                              FrenchDateFormat.stockNumber(
+                                result.newStock,
+                                isEnglish: s.isEn,
+                              ),
+                            ),
+                            actionLabel: s.undo,
                             onAction: () =>
                                 controller.undoLastIntake(result.log.id),
                           );
                         },
-                        child: const Text(
-                          'Valider la prise',
-                          style: TextStyle(
+                        child: Text(
+                          s.validateIntake,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -262,7 +281,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  String _formatOpenCrisisLabel(CrisisEvent crisis, DateTime today) {
+  String _formatOpenCrisisLabel(
+    CrisisEvent crisis,
+    DateTime today,
+    DuskStrings s,
+  ) {
     final DateTime startDay = DateTime(
       crisis.startedAt.year,
       crisis.startedAt.month,
@@ -270,13 +293,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
     final String time = FrenchDateFormat.timeHm(crisis.startedAt);
     if (startDay == today) {
-      return 'Crise en cours depuis $time';
+      return s.openCrisisSince(time);
     }
-    return 'Crise en cours · ${FrenchDateFormat.dayMonth(crisis.startedAt)} $time';
+    return s.openCrisisOn(
+      FrenchDateFormat.dayMonth(crisis.startedAt, isEnglish: s.isEn),
+      time,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final DuskStrings s = DuskStrings.of(context);
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final bool ultraDark = ref.watch(ultraDarkModeProvider);
@@ -297,7 +324,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(
-              FrenchDateFormat.headerDate(now),
+              FrenchDateFormat.headerDate(now, isEnglish: s.isEn),
               style: const TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w700,
@@ -306,7 +333,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             Tooltip(
-              message: 'Mode Crise Ultra-Sombre',
+              message: s.ultraDarkTooltip,
               child: InkWell(
                 onTap: () => ref.read(ultraDarkModeProvider.notifier).toggle(),
                 borderRadius: BorderRadius.circular(9999),
@@ -365,8 +392,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Expanded(
                         child: Text(
                           diag.needsBatteryBanner
-                              ? 'Optimisation batterie active : exemptez Dusk pour des rappels fiables.'
-                              : 'Autorisez les rappels exacts pour garantir vos horaires de fond.',
+                              ? s.batteryBannerText
+                              : s.exactAlarmBannerText,
                           style: const TextStyle(
                             fontSize: 13,
                             color: DuskColors.onSurfaceVariant,
@@ -383,9 +410,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ctrl.requestPermissions();
                           }
                         },
-                        child: const Text(
-                          'Régler',
-                          style: TextStyle(
+                        child: Text(
+                          s.configure,
+                          style: const TextStyle(
                             color: DuskColors.primary,
                             fontWeight: FontWeight.w700,
                           ),
@@ -419,25 +446,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               borderRadius: BorderRadius.circular(24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 88),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       Text(
-                        'Déclarer une crise (1-Tap)',
+                        s.declareCrisisTitle,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: DuskColors.onPrimary,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        'Horodater maintenant, détailler plus tard',
+                        s.declareCrisisSubtitle,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Color(0xCC000000),
                         ),
@@ -472,7 +499,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _formatOpenCrisisLabel(openCrisis, today),
+                        _formatOpenCrisisLabel(openCrisis, today, s),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 14,
@@ -492,9 +519,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: <Widget>[
                     TextButton(
                       onPressed: () => _endOpenCrisis(openCrisis),
-                      child: const Text(
-                        'Terminer',
-                        style: TextStyle(
+                      child: Text(
+                        s.finishCrisis,
+                        style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: DuskColors.secondary,
                         ),
@@ -510,9 +537,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         );
                       },
-                      child: const Text(
-                        'Compléter',
-                        style: TextStyle(
+                      child: Text(
+                        s.completeCrisis,
+                        style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: DuskColors.primary,
                         ),
@@ -534,9 +561,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Traitement de fond — Aujourd\'hui',
-                style: TextStyle(
+              Text(
+                s.preventiveTodayTitle,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: DuskColors.onSurfaceVariant,
@@ -554,7 +581,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 error: (Object err, StackTrace _) => Text(
-                  'Impossible de charger les traitements : $err',
+                  s.loadMedsError(err),
                   style: const TextStyle(color: DuskColors.onSurfaceVariant),
                 ),
                 data: (List<DailyPreventiveItem> items) {
@@ -568,10 +595,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Aucun traitement de fond planifié.',
-                              style: TextStyle(
+                              s.noPreventivePlanned,
+                              style: const TextStyle(
                                 color: DuskColors.onSurfaceVariant,
                                 fontSize: 14,
                               ),
@@ -579,9 +606,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           TextButton(
                             onPressed: widget.onOpenMedicationsTab,
-                            child: const Text(
-                              '+ Ajouter',
-                              style: TextStyle(
+                            child: Text(
+                              s.addPlus,
+                              style: const TextStyle(
                                 color: DuskColors.secondary,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -623,9 +650,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                   onPressed: _openStandalonePrnSheet,
-                  child: const Text(
-                    '+ Enregistrer une prise de crise (si besoin)',
-                    style: TextStyle(
+                  child: Text(
+                    s.logStandalonePrn,
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -651,6 +678,7 @@ class _PreventiveChecklistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final DuskStrings s = DuskStrings.of(context);
     final bool taken = item.isTaken;
     final String medName = item.medication.dosageLabel.isEmpty
         ? item.medication.name
@@ -659,8 +687,8 @@ class _PreventiveChecklistCard extends StatelessWidget {
         ? medName
         : '$medName · ${item.scheduledSlot}';
     final String subtitle = taken && item.log != null
-        ? 'Pris à ${FrenchDateFormat.timeHm(item.log!.takenAt)}'
-        : 'À prendre';
+        ? s.takenAt(FrenchDateFormat.timeHm(item.log!.takenAt))
+        : s.toTake;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -740,9 +768,9 @@ class _PreventiveChecklistCard extends StatelessWidget {
                 ),
               ),
               onPressed: onToggle,
-              child: const Text(
-                'Pris',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              child: Text(
+                s.takenButton,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
           ],
