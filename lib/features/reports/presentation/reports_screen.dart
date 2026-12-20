@@ -1,0 +1,817 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/database/database.dart';
+import '../../../core/database/database_provider.dart';
+import '../../../core/notifications/notification_providers.dart';
+import '../../../core/settings/app_settings_service.dart';
+import '../../../core/theme/dusk_theme.dart';
+import '../../../core/utils/dusk_feedback.dart';
+import '../../../core/utils/french_date_format.dart';
+import '../../crises/application/crises_providers.dart';
+import '../../medications/application/medications_providers.dart';
+import '../application/backup_file_service.dart';
+import '../application/local_backup_service.dart';
+import '../application/reports_providers.dart';
+import '../domain/medical_report_models.dart';
+
+class ReportsScreen extends ConsumerStatefulWidget {
+  const ReportsScreen({super.key});
+
+  @override
+  ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
+  ReportPeriod _selectedPeriod = ReportPeriod.days30;
+  String? _statusMessage;
+  bool _generatingPdf = false;
+
+  Future<void> _generateAndSharePdf(MedicalReportData data) async {
+    if (_generatingPdf) {
+      return;
+    }
+    DuskFeedback.medium();
+    setState(() {
+      _generatingPdf = true;
+      _statusMessage = null;
+    });
+    try {
+      await ref.read(medicalPdfGeneratorProvider).sharePdf(
+            data,
+            filename: 'dusk_rapport_${_selectedPeriod.days}j.pdf',
+          );
+      if (mounted) {
+        setState(() => _statusMessage = 'Synthèse PDF prête pour le partage.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _statusMessage = 'Erreur export PDF : $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _generatingPdf = false);
+      }
+    }
+  }
+
+  Future<void> _exportBackupJson() async {
+    DuskFeedback.medium();
+    final String json =
+        await ref.read(localBackupServiceProvider).exportToJsonString();
+
+    final DateTime now = DateTime.now();
+    final String dateTag =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final String filename = 'dusk_backup_$dateTag.json';
+
+    final BackupFileService fileService = ref.read(backupFileServiceProvider);
+    if (fileService.isSupported) {
+      final bool saved = await fileService.saveJsonFile(
+        filename: filename,
+        content: json,
+      );
+      if (!mounted) {
+        return;
+      }
+      if (saved) {
+        const String msg = 'Sauvegarde JSON enregistrée dans votre appareil.';
+        setState(() => _statusMessage = msg);
+        DuskFeedback.showSnackBar(context, msg);
+      } else {
+        setState(() => _statusMessage = 'Sauvegarde annulée.');
+      }
+      return;
+    }
+
+    // Fallback hors Android (ex: desktop/test) : copie dans le presse-papiers.
+    await Clipboard.setData(ClipboardData(text: json));
+    if (!mounted) {
+      return;
+    }
+    const String msg = 'Sauvegarde JSON copiée dans le presse-papiers.';
+    setState(() => _statusMessage = msg);
+    DuskFeedback.showSnackBar(context, msg);
+  }
+
+  Future<void> _applyRestore(String rawJson) async {
+    final BackupRestoreSummary summary = await ref
+        .read(localBackupServiceProvider)
+        .restoreFromJsonString(rawJson);
+
+    ref.invalidate(monthlyCalendarSummaryProvider);
+    ref.invalidate(medicalReportDataProvider);
+    ref.invalidate(dailyPreventiveChecklistProvider);
+    try {
+      final List<Medication> restoredMeds =
+          await ref.read(medicationsDaoProvider).getActiveMedications();
+      await ref
+          .read(notificationServiceProvider)
+          .rescheduleAllPreventiveReminders(restoredMeds);
+    } catch (_) {
+      // Ne bloque pas la restauration si le service natif est indisponible.
+    }
+
+    DuskFeedback.medium();
+    if (!mounted) {
+      return;
+    }
+    final String msg =
+        'Restauration réussie : ${summary.medicationsCount} traitements, '
+        '${summary.crisisEventsCount} crises.';
+    setState(() => _statusMessage = msg);
+    DuskFeedback.showSnackBar(context, msg);
+  }
+
+  Future<bool> _confirmRestoreDialog(ValidatedBackupPayload payload) async {
+    final String exportDate =
+        '${FrenchDateFormat.dayMonth(payload.exportedAt)} à ${FrenchDateFormat.timeHm(payload.exportedAt)}';
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          backgroundColor: DuskColors.surfaceContainer,
+          title: const Text(
+            'Confirmer la restauration ?',
+            style: TextStyle(color: DuskColors.onSurface),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text(
+                'Cette action remplacera définitivement toutes les données actuelles de l\'appareil par cette sauvegarde :',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: DuskColors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: DuskColors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: DuskColors.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Exportée le $exportDate',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: DuskColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '• ${payload.medications.length} traitement(s)\n'
+                      '• ${payload.medicationLogs.length} prise(s) enregistrée(s)\n'
+                      '• ${payload.crisisEvents.length} crise(s)',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: DuskColors.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text(
+                'Annuler',
+                style: TextStyle(color: DuskColors.onSurfaceVariant),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text(
+                'Remplacer et restaurer',
+                style: TextStyle(
+                  color: DuskColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _restoreFromFileOrDialog() async {
+    final BackupFileService fileService = ref.read(backupFileServiceProvider);
+    if (fileService.isSupported) {
+      final String? pickedJson = await fileService.pickJsonFile();
+      if (!mounted) {
+        return;
+      }
+      if (pickedJson == null) {
+        return;
+      }
+      try {
+        final ValidatedBackupPayload payload = ref
+            .read(localBackupServiceProvider)
+            .validateBackupJson(pickedJson);
+        final bool confirmed = await _confirmRestoreDialog(payload);
+        if (!mounted || !confirmed) {
+          if (mounted) {
+            setState(() => _statusMessage = 'Restauration annulée.');
+          }
+          return;
+        }
+        await _applyRestore(pickedJson);
+      } on BackupValidationException catch (e) {
+        DuskFeedback.light();
+        if (!mounted) {
+          return;
+        }
+        setState(() => _statusMessage = e.message);
+        DuskFeedback.showSnackBar(context, e.message, isWarmAccent: true);
+      }
+      return;
+    }
+
+    await _openManualRestoreDialog();
+  }
+
+  Future<void> _openManualRestoreDialog() async {
+    final TextEditingController ctrl = TextEditingController();
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setDialogState) {
+            return AlertDialog(
+              backgroundColor: DuskColors.surfaceContainer,
+              title: const Text(
+                'Restaurer une sauvegarde JSON',
+                style: TextStyle(color: DuskColors.onSurface),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(
+                    'Collez le contenu d\'une sauvegarde Dusk (schemaVersion: 1). '
+                    'La validation est exécutée avant tout écrasement.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: DuskColors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: ctrl,
+                    maxLines: 5,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: DuskColors.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '{"app": "dusk", "schemaVersion": 1, ...}',
+                      hintStyle:
+                          const TextStyle(color: DuskColors.onSurfaceVariant),
+                      filled: true,
+                      fillColor: DuskColors.surfaceContainerLow,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  if (errorText != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorText!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DuskColors.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text(
+                    'Annuler',
+                    style: TextStyle(color: DuskColors.onSurfaceVariant),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      await _applyRestore(ctrl.text);
+                      if (ctx.mounted) {
+                        Navigator.of(ctx).pop();
+                      }
+                    } on BackupValidationException catch (e) {
+                      setDialogState(() => errorText = e.message);
+                    }
+                  },
+                  child: const Text(
+                    'Restaurer',
+                    style: TextStyle(
+                      color: DuskColors.secondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    ctrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<MedicalReportData> reportAsync =
+        ref.watch(medicalReportDataProvider(period: _selectedPeriod));
+    final AsyncValue<bool> quickNotifAsync =
+        ref.watch(quickCrisisNotificationSettingProvider);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+      children: <Widget>[
+        // 1. En-tête
+        const Text(
+          'Rapport médecin',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            color: DuskColors.onSurface,
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 2. Carte principale : Synthèse de consultation (PDF 1 page)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: DuskColors.surfaceContainer,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: DuskColors.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text(
+                'Synthèse de consultation (PDF 1 page)',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: DuskColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Sélecteur de période (30j / 90j — 100 % gratuit)
+              Row(
+                children: ReportPeriod.values.map((ReportPeriod period) {
+                  final bool selected = period == _selectedPeriod;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: period == ReportPeriod.days30 ? 8 : 0,
+                      ),
+                      child: InkWell(
+                        onTap: () {
+                          DuskFeedback.selection();
+                          setState(() => _selectedPeriod = period);
+                        },
+                        borderRadius: BorderRadius.circular(9999),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? DuskColors.surfaceContainerHigh
+                                : DuskColors.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(9999),
+                            border: Border.all(
+                              color: selected
+                                  ? DuskColors.outline
+                                  : DuskColors.outlineVariant,
+                            ),
+                          ),
+                          child: Text(
+                            period.label,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? DuskColors.onSurface
+                                  : DuskColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(growable: false),
+              ),
+              const SizedBox(height: 16),
+
+              // Mini-aperçu fiche médicale
+              reportAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: DuskColors.secondary,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                ),
+                error: (Object err, StackTrace _) => Text(
+                  'Erreur calcul rapport : $err',
+                  style: const TextStyle(color: DuskColors.onSurfaceVariant),
+                ),
+                data: (MedicalReportData data) {
+                  final int totalPrnIntakes = data.acuteUsageSummaries.fold<int>(
+                    0,
+                    (int sum, AcuteMedicationUsageSummary s) =>
+                        sum + s.totalIntakes,
+                  );
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: DuskColors.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: DuskColors.outlineVariant),
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              runSpacing: 4,
+                              spacing: 8,
+                              children: <Widget>[
+                                const Text(
+                                  'Aperçu fiche médicale',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: DuskColors.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  FrenchDateFormat.periodRange(
+                                    data.periodStart,
+                                    data.periodEnd,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: DuskColors.onSurfaceVariant,
+                                    fontFeatures: <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(
+                              color: DuskColors.outlineVariant,
+                              height: 20,
+                            ),
+                            Row(
+                              children: <Widget>[
+                                _PreviewMetric(
+                                  value: '${data.totalCrisisDays} j',
+                                  label: 'Jours crise',
+                                  color: DuskColors.primary,
+                                ),
+                                _PreviewMetric(
+                                  value: data.averageSeverity == null
+                                      ? '—'
+                                      : '${data.averageSeverity!.toStringAsFixed(1).replaceAll('.', ',')} / 10',
+                                  label: 'Intensité moy.',
+                                  color: DuskColors.primary,
+                                ),
+                                _PreviewMetric(
+                                  value: '$totalPrnIntakes prises',
+                                  label: 'Trait. crise',
+                                  color: DuskColors.secondary,
+                                ),
+                              ],
+                            ),
+                            if (data.hasOveruseAlert) ...<Widget>[
+                              const SizedBox(height: 12),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: DuskColors.surfaceContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: DuskColors.primary.withAlpha(120),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    const Icon(
+                                      Icons.info_outline,
+                                      size: 16,
+                                      color: DuskColors.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Repère de surconsommation : '
+                                        '${data.overuseAlerts.map((AcuteMedicationUsageSummary s) => '${s.displayName} (${s.distinctTreatmentDays} j / seuil ${s.periodOveruseThreshold} j)').join(', ')}. '
+                                        'À évoquer avec votre médecin.',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: DuskColors.onSurface,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (data.topTags.isNotEmpty) ...<Widget>[
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Tags fréquents : '
+                                  '${data.topTags.map((({String tag, int count}) t) => '${t.tag} (${t.count})').join(', ')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: DuskColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Gros bouton vert sauge
+                      SizedBox(
+                        height: 56,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: DuskColors.secondary,
+                            foregroundColor: DuskColors.onSecondary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          onPressed: _generatingPdf
+                              ? null
+                              : () => _generateAndSharePdf(data),
+                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          label: const Text(
+                            'Générer & Partager le PDF',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // 3. Carte Préférences : Interrupteur notification permanente 1-Tap
+        Material(
+          color: DuskColors.surfaceContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: DuskColors.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Notification permanente 1-Tap',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: DuskColors.onSurface,
+                ),
+              ),
+              subtitle: const Text(
+                'Garde un bouton « Déclarer une crise » discret dans la barre de notifications.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: DuskColors.onSurfaceVariant,
+                ),
+              ),
+              activeThumbColor: DuskColors.secondary,
+              value: quickNotifAsync.value ?? true,
+              onChanged: (bool enabled) async {
+                DuskFeedback.selection();
+                await ref
+                    .read(quickCrisisNotificationSettingProvider.notifier)
+                    .setEnabled(enabled);
+                if (context.mounted) {
+                  DuskFeedback.showSnackBar(
+                    context,
+                    enabled
+                        ? 'Raccourci permanent activé.'
+                        : 'Raccourci permanent masqué.',
+                    isWarmAccent: !enabled,
+                  );
+                }
+              },
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // 4. Carte Confidentialité 100 % locale + Backup/Restore fichier JSON
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: DuskColors.surfaceContainer,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: DuskColors.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text(
+                'Confidentialité 100 % locale',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: DuskColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: DuskColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: DuskColors.outlineVariant),
+                ),
+                child: const Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.lock_outline,
+                      size: 20,
+                      color: DuskColors.secondary,
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Aucun compte · Aucune pub · Données uniquement sur cet appareil',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: DuskColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        foregroundColor: DuskColors.onSurface,
+                        side:
+                            const BorderSide(color: DuskColors.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _exportBackupJson,
+                      child: const Text(
+                        'Sauvegarder (.json)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      foregroundColor: DuskColors.onSurface,
+                      side: const BorderSide(color: DuskColors.outlineVariant),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _restoreFromFileOrDialog,
+                    child: const Text(
+                      'Restaurer',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_statusMessage != null) ...<Widget>[
+                const SizedBox(height: 10),
+                Text(
+                  _statusMessage!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: DuskColors.secondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+        const Text(
+          'Dusk — Gratuit, sans pub et indépendant',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            color: DuskColors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PreviewMetric extends StatelessWidget {
+  const _PreviewMetric({
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: <Widget>[
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: color,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: DuskColors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
