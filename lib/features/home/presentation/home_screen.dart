@@ -13,6 +13,7 @@ import '../../crises/application/crises_providers.dart';
 import '../../crises/presentation/crisis_detail_screen.dart';
 import '../../medications/application/medications_providers.dart';
 import '../../medications/domain/medication_models.dart';
+import '../../settings/presentation/settings_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
@@ -323,15 +324,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(
-              FrenchDateFormat.headerDate(now, isEnglish: s.isEn),
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: DuskColors.onSurface,
-                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+            Expanded(
+              child: Text(
+                FrenchDateFormat.headerDate(now, isEnglish: s.isEn),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: DuskColors.onSurface,
+                  fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Tooltip(
               message: s.ultraDarkTooltip,
               child: InkWell(
@@ -357,6 +362,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: ultraDark
                         ? DuskColors.onSurface
                         : DuskColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: s.settingsTooltip,
+              child: InkWell(
+                onTap: () {
+                  DuskFeedback.selection();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SettingsScreen(),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(9999),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: DuskColors.surfaceContainer,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: DuskColors.outlineVariant),
+                  ),
+                  child: const Icon(
+                    Icons.settings_outlined,
+                    size: 22,
+                    color: DuskColors.onSurfaceVariant,
                   ),
                 ),
               ),

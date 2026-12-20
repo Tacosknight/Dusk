@@ -17,6 +17,7 @@ class MainActivity : FlutterActivity() {
         private const val BATTERY_CHANNEL = "app.dusk/battery_optimization"
         private const val BACKUP_FILES_CHANNEL = "app.dusk/backup_files"
         private const val QUICK_CRISIS_CHANNEL = "app.dusk/quick_crisis"
+        private const val EXTERNAL_LINKS_CHANNEL = "app.dusk/external_links"
         private const val REQ_CREATE_BACKUP = 4101
         private const val REQ_OPEN_BACKUP = 4102
     }
@@ -150,6 +151,32 @@ class MainActivity : FlutterActivity() {
                     val shouldTrigger = pendingQuickCrisisTrigger
                     pendingQuickCrisisTrigger = false
                     result.success(shouldTrigger)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            EXTERNAL_LINKS_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openUrl" -> {
+                    val rawUrl = call.argument<String>("url")
+                    if (rawUrl.isNullOrBlank()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
                 }
 
                 else -> result.notImplemented()

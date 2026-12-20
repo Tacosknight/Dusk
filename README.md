@@ -6,7 +6,7 @@
 
 **Application Android-first, 100 % hors-ligne, de suivi des migraines, douleurs chroniques et traitements — pensée pour la photophobie.**
 
-[![Release](https://img.shields.io/github/v/release/Tacosknight/Dusk?color=D17B54&label=release)](https://github.com/Tacosknight/Dusk/releases/tag/v1.1)
+[![Release](https://img.shields.io/github/v/release/Tacosknight/Dusk?color=D17B54&label=release)](https://github.com/Tacosknight/Dusk/releases/tag/v1.2.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6B9E7E)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android-6B9E7E)](#installation-android)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-121215?logo=flutter&logoColor=E5E0D8)](#développement)
@@ -90,8 +90,8 @@ android/app/src/main/kotlin/app/dusk/dusk/
 
 ## Installation (Android)
 
-1. Ouvrez la page **[Releases](https://github.com/Tacosknight/Dusk/releases/tag/v1.1)**.
-2. Téléchargez **`dusk-v1.1.0.apk`**.
+1. Ouvrez la page **[Releases](https://github.com/Tacosknight/Dusk/releases/tag/v1.2.0)**.
+2. Téléchargez **`dusk-v1.2.0.apk`**.
 3. Installez l'APK sur votre appareil Android (autorisez l'installation depuis des sources inconnues si le système le demande).
 
 > [!TIP]

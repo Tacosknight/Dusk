@@ -391,4 +391,35 @@ class DuskStrings {
   String get footerTagline => isEn
       ? 'Dusk — Free, ad-free and independent'
       : 'Dusk — Gratuit, sans pub et indépendant';
+
+  // ---------------------------------------------------------------------------
+  // Settings
+  // ---------------------------------------------------------------------------
+  String get settingsTitle => isEn ? 'Settings' : 'Paramètres';
+  String get settingsTooltip => isEn ? 'Settings' : 'Paramètres';
+  String get preferencesSection => isEn ? 'Preferences' : 'Préférences';
+  String get localDataSection => isEn ? 'Local data' : 'Données locales';
+  String get exportDataButton => isEn ? 'Export (.json)' : 'Exporter (.json)';
+  String get importDataButton => isEn ? 'Import (.json)' : 'Importer (.json)';
+  String get deleteAllDataButton =>
+      isEn ? 'Delete all data' : 'Supprimer toutes les données';
+  String get deleteAllDialogTitle =>
+      isEn ? 'Delete all local data?' : 'Supprimer toutes les données ?';
+  String get deleteAllDialogBody => isEn
+      ? 'All medications, intake history, and crises stored on this device will be permanently erased, and reminders will be cancelled. Export a backup first if needed.'
+      : 'Tous les traitements, historiques de prises et crises enregistrés sur cet appareil seront définitivement effacés, et les rappels seront annulés. Pensez à exporter une sauvegarde avant si besoin.';
+  String get deleteAllConfirmAction =>
+      isEn ? 'Erase everything' : 'Tout supprimer';
+  String get allDataDeleted => isEn
+      ? 'All local data has been erased.'
+      : 'Toutes les données locales ont été supprimées.';
+  String get feedbackSection => isEn ? 'Feedback & About' : 'Avis & À propos';
+  String get giveFeedbackTitle =>
+      isEn ? 'Give feedback on GitHub' : 'Donner un avis sur GitHub';
+  String get giveFeedbackSubtitle => isEn
+      ? 'Suggest an improvement, report a bug, or view the source code'
+      : 'Proposer une amélioration, signaler un bug ou voir le code source';
+  String get linkCopiedFallback => isEn
+      ? 'GitHub link copied to clipboard.'
+      : 'Lien GitHub copié dans le presse-papiers.';
 }

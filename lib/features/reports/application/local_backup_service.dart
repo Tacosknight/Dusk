@@ -258,6 +258,17 @@ class LocalBackupService {
     );
   }
 
+  /// Supprime définitivement toutes les données locales dans une transaction
+  /// atomique (en respectant l'ordre inverse des clés étrangères).
+  Future<void> clearAllData() async {
+    await _db.transaction(() async {
+      await _db.delete(_db.crisisMedications).go();
+      await _db.delete(_db.medicationLogs).go();
+      await _db.delete(_db.crisisEvents).go();
+      await _db.delete(_db.medications).go();
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Sérialisation
   // ---------------------------------------------------------------------------

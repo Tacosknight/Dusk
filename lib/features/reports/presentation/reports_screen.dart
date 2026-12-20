@@ -12,6 +12,7 @@ import '../../../core/utils/dusk_feedback.dart';
 import '../../../core/utils/french_date_format.dart';
 import '../../crises/application/crises_providers.dart';
 import '../../medications/application/medications_providers.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../application/backup_file_service.dart';
 import '../application/local_backup_service.dart';
 import '../application/reports_providers.dart';
@@ -366,13 +367,50 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
       children: <Widget>[
         // 1. En-tête
-        Text(
-          s.reportScreenTitle,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            color: DuskColors.onSurface,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                s.reportScreenTitle,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: DuskColors.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: s.settingsTooltip,
+              child: InkWell(
+                onTap: () {
+                  DuskFeedback.selection();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SettingsScreen(),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(9999),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: DuskColors.surfaceContainer,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: DuskColors.outlineVariant),
+                  ),
+                  child: const Icon(
+                    Icons.settings_outlined,
+                    size: 22,
+                    color: DuskColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
 

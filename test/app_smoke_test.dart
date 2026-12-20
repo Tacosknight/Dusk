@@ -171,6 +171,16 @@ void main() {
     expect(find.text('Medical report'), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
 
+    // Open Settings screen from the gear icon and verify core controls.
+    await tester.tap(find.byTooltip('Settings').first);
+    await _pumpUntilFound(tester, find.text('Delete all data'));
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Export (.json)'), findsOneWidget);
+    expect(find.text('Import (.json)'), findsOneWidget);
+    expect(find.text('Delete all data'), findsOneWidget);
+    expect(find.text('Give feedback on GitHub'), findsOneWidget);
+    expect(find.text('github.com/Tacosknight/Dusk'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
   });
