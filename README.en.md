@@ -14,7 +14,7 @@
 
 **English** • [Français](README.md)
 
-[Overview](#overview) • [Features](#features) • [Architecture](#architecture) • [Installation](#installation-android) • [Development](#development)
+[Overview](#overview) • [Screenshots](#screenshots) • [Features](#features) • [Architecture](#architecture) • [Installation](#installation-android) • [Development](#development)
 
 </div>
 
@@ -26,6 +26,16 @@ During a migraine attack, every tap and every bright pixel hurts. **Dusk** uses 
 
 > [!IMPORTANT]
 > **Complete privacy**: Dusk works **100% offline**. All health data stays on your device in a local SQLite database (Drift). No account, no cloud sync, no ads, no telemetry.
+
+## Screenshots
+
+<div align="center">
+
+| Home (1-Tap) | History & Calendar | Medical Report |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/home.jpg" alt="Dusk 1-Tap Home screen" width="240" /> | <img src="assets/screenshots/history.jpg" alt="Dusk calendar and history screen" width="240" /> | <img src="assets/screenshots/report.jpg" alt="Dusk medical report screen" width="240" /> |
+
+</div>
 
 ## Features
 

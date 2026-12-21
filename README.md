@@ -14,7 +14,7 @@
 
 **Français** • [English](README.en.md)
 
-[Aperçu](#aperçu) • [Fonctionnalités](#fonctionnalités) • [Architecture](#architecture) • [Installation](#installation-android) • [Développement](#développement)
+[Aperçu](#aperçu) • [Captures d'écran](#captures-décran) • [Fonctionnalités](#fonctionnalités) • [Architecture](#architecture) • [Installation](#installation-android) • [Développement](#développement)
 
 </div>
 
@@ -26,6 +26,16 @@ En pleine crise de migraine, chaque interaction et chaque source de lumière com
 
 > [!IMPORTANT]
 > **Confidentialité totale** : Dusk fonctionne **100 % hors-ligne**. Toutes les données de santé sont stockées localement dans une base SQLite chiffrable/exportable par l'utilisateur (Drift). Aucun compte, aucun serveur distant, aucune télémétrie.
+
+## Captures d'écran
+
+<div align="center">
+
+| Accueil (1-Tap) | Historique & Calendrier | Rapport médecin |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/home.jpg" alt="Accueil Dusk 1-Tap" width="240" /> | <img src="assets/screenshots/history.jpg" alt="Calendrier et historique Dusk" width="240" /> | <img src="assets/screenshots/report.jpg" alt="Rapport médecin PDF Dusk" width="240" /> |
+
+</div>
 
 ## Fonctionnalités
 
